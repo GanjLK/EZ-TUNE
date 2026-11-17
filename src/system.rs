@@ -1,0 +1,227 @@
+use std::collections::HashMap;
+use std::os::windows::process::CommandExt;
+use std::process::Command;
+
+use serde::{Deserialize, Serialize};
+use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_ALL_ACCESS};
+use winreg::RegKey;
+
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+const SERVICES_KEY: &str = r"SYSTEM\CurrentControlSet\Services";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Hive {
+    Hklm,
+    Hkcu,
+}
+
+impl Hive {
+    fn root(self) -> RegKey {
+        RegKey::predef(match self {
+            Hive::Hklm => HKEY_LOCAL_MACHINE,
+            Hive::Hkcu => HKEY_CURRENT_USER,
+        })
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Hive::Hklm => "HKLM",
+            Hive::Hkcu => "HKCU",
+        }
+    }
+}
+
+/// Estado concreto de un ajuste. Lo mismo sirve para aplicar un cambio que para restaurar un respaldo.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Setting {
+    Service { name: String, start: u32 },
+    Task { path: String, enabled: bool },
+    Reg { hive: Hive, path: String, name: String, value: Option<u32> },
+}
+
+impl Setting {
+    pub fn describe(&self) -> String {
+        match self {
+            Setting::Service { start, .. } => start_label(*start).to_string(),
+            Setting::Task { enabled: true, .. } => "Habilitada".into(),
+            Setting::Task { enabled: false, .. } => "Deshabilitada".into(),
+            Setting::Reg { value: Some(v), .. } => v.to_string(),
+            Setting::Reg { value: None, .. } => "(sin valor)".into(),
+        }
+    }
+}
+
+pub fn start_label(start: u32) -> &'static str {
+    match start {
+        0 => "Arranque",
+        1 => "Sistema",
+        2 => "Automático",
+        3 => "Manual",
+        4 => "Deshabilitado",
+        _ => "?",
+    }
+}
+
+pub fn read_reg(hive: Hive, path: &str, name: &str) -> Option<u32> {
+    hive.root().open_subkey(path).ok()?.get_value(name).ok()
+}
+
+pub fn service_start(name: &str) -> Option<u32> {
+    read_reg(Hive::Hklm, &format!(r"{SERVICES_KEY}\{name}"), "Start")
+}
+
+pub fn apply(setting: &Setting) -> Result<String, String> {
+    match setting {
+        Setting::Service { name, start } => set_service(name, *start),
+        Setting::Task { path, enabled } => {
+            let flag = if *enabled { "/ENABLE" } else { "/DISABLE" };
+            run("schtasks", &["/Change", "/TN", path, flag]).map(|_| "Cambiado".into())
+        }
+        Setting::Reg { hive, path, name, value } => set_reg(*hive, path, name, *value),
+    }
+}
+
+fn set_reg(hive: Hive, path: &str, name: &str, value: Option<u32>) -> Result<String, String> {
+    match value {
+        Some(v) => {
+            let (key, _) = hive.root().create_subkey(path).map_err(|e| e.to_string())?;
+            key.set_value(name, &v).map_err(|e| e.to_string())?;
+        }
+        None => {
+            // Restaurar "sin valor" es borrar el valor; si la clave no existe ya está restaurado.
+            if let Ok(key) = hive.root().open_subkey_with_flags(path, KEY_ALL_ACCESS) {
+                let _ = key.delete_value(name);
+            }
+        }
+    }
+    Ok("Cambiado".into())
+}
+
+fn set_service(name: &str, start: u32) -> Result<String, String> {
+    let path = format!(r"{SERVICES_KEY}\{name}");
+    let written = Hive::Hklm
+        .root()
+        .open_subkey_with_flags(&path, KEY_ALL_ACCESS)
+        .and_then(|k| k.set_value("Start", &start))
+        .is_ok();
+
+    let status = if written {
+        "Cambiado"
+    } else {
+        // Algunas claves están protegidas por WRP (ej. TrkWks); el SCM sí puede cambiarlas.
+        let mode = ["boot", "system", "auto", "demand", "disabled"]
+            .get(start as usize)
+            .ok_or("valor Start inválido")?;
+        let _ = run("sc.exe", &["config", name, "start=", mode]);
+        if service_start(name) != Some(start) {
+            return Err("acceso denegado (registro y sc.exe)".into());
+        }
+        "Cambiado (vía sc.exe)"
+    };
+
+    // Los drivers no se detienen en caliente; surten efecto al reiniciar.
+    let is_driver = read_reg(Hive::Hklm, &path, "Type").is_some_and(|t| t & 0x3 != 0);
+    if start == crate::catalog::DISABLED && !is_driver {
+        let _ = run("sc.exe", &["stop", name]);
+    }
+    Ok(status.into())
+}
+
+#[derive(Deserialize)]
+struct TaskRow {
+    p: String,
+    e: bool,
+}
+
+/// Ruta completa de cada tarea programada → habilitada.
+pub fn task_states() -> Result<HashMap<String, bool>, String> {
+    let json = powershell(
+        "ConvertTo-Json -Compress -InputObject @(Get-ScheduledTask | ForEach-Object { \
+         [pscustomobject]@{ p = $_.TaskPath + $_.TaskName; e = [bool]$_.Settings.Enabled } })",
+    )?;
+    let rows: Vec<TaskRow> = serde_json::from_str(&json).map_err(|e| e.to_string())?;
+    Ok(rows.into_iter().map(|r| (r.p, r.e)).collect())
+}
+
+pub fn has_hdd() -> bool {
+    powershell("@(Get-PhysicalDisk | Where-Object MediaType -eq 'HDD').Count")
+        .map(|n| n != "0")
+        // Si no se puede consultar, se asume HDD para no deshabilitar SysMain a ciegas.
+        .unwrap_or(true)
+}
+
+pub fn installed_ram_kb() -> u32 {
+    let mut kb = 0u64;
+    unsafe { windows_sys::Win32::System::SystemInformation::GetPhysicallyInstalledSystemMemory(&mut kb) };
+    kb.min(u32::MAX as u64) as u32
+}
+
+/// Devuelve un texto para el registro de actividad; nunca bloquea la aplicación de cambios.
+pub fn create_restore_point() -> String {
+    let script = "$a = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue).Count; \
+        Checkpoint-Computer -Description 'Antes de debloat-rs' -RestorePointType MODIFY_SETTINGS; \
+        if (@(Get-ComputerRestorePoint).Count -gt $a) { 'creado' } else { 'omitido' }";
+    match powershell(script).as_deref() {
+        Ok("creado") => "Punto de restauración creado.".into(),
+        Ok(_) => "Windows no creó un punto nuevo (límite de 24 h o Protección del sistema apagada).".into(),
+        Err(e) => format!("No se pudo crear el punto de restauración: {e}"),
+    }
+}
+
+pub fn powershell(script: &str) -> Result<String, String> {
+    let full = format!(
+        "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $ErrorActionPreference = 'Stop'; {script}"
+    );
+    run(
+        "powershell",
+        &["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &full],
+    )
+}
+
+fn run(exe: &str, args: &[&str]) -> Result<String, String> {
+    let out = Command::new(exe)
+        .args(args)
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map_err(|e| format!("{exe}: {e}"))?;
+    let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if out.status.success() {
+        Ok(stdout)
+    } else {
+        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        Err(if stderr.is_empty() { stdout } else { stderr })
+    }
+}
+
+pub fn is_admin() -> bool {
+    unsafe { windows_sys::Win32::UI::Shell::IsUserAnAdmin() != 0 }
+}
+
+/// Relanza el ejecutable con UAC. Devuelve false si el usuario canceló.
+pub fn relaunch_as_admin() -> bool {
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+    let Ok(exe) = std::env::current_exe() else { return false };
+    let (verb, file) = (wide("runas"), wide(&exe.to_string_lossy()));
+    let h = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            verb.as_ptr(),
+            file.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    h as isize > 32
+}
+
+pub fn local_timestamp() -> String {
+    let t = unsafe { windows_sys::Win32::System::SystemInformation::GetLocalTime() };
+    format!(
+        "{:04}{:02}{:02}-{:02}{:02}{:02}",
+        t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond
+    )
+}

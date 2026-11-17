@@ -33,7 +33,7 @@ export function ActionBar({
       transition={{ duration: 0.2, ease: EASE }}
       className="fixed inset-x-0 bottom-0 z-30 pl-[228px]"
     >
-      <div className="border-t border-line bg-raised px-6 py-3 shadow-[0_-10px_28px_rgba(0,0,0,0.38)]">
+      <div className="border-t border-line bg-raised px-6 py-3 shadow-[var(--shadow-bar)]">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="min-w-0">
             <p className="text-[13px] font-medium leading-tight">{title}</p>

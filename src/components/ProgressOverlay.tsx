@@ -52,7 +52,7 @@ export function ProgressOverlay({ progress, onClose }: ProgressOverlayProps) {
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="overlay-motion fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px]" />
+        <Dialog.Overlay className="overlay-motion fixed inset-0 z-50 bg-[color:var(--scrim)] backdrop-blur-[2px]" />
         <Dialog.Content
           asChild
           onEscapeKeyDown={(event) => {

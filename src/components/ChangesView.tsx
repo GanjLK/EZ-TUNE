@@ -16,7 +16,7 @@ import { EASE, layoutTransition } from "../lib/motion";
 import { SECTION_META } from "../views";
 import { ListSkeleton } from "./Skeletons";
 import { EmptyState, ErrorBanner } from "./States";
-import { Badge, Button, Checkbox, Hint } from "./ui";
+import { Badge, Button, Checkbox, Hint, Tip } from "./ui";
 
 type RiskFilter = "all" | Risk;
 
@@ -66,7 +66,9 @@ export function ChangesView({
     return changes.filter((change) => {
       if (risk !== "all" && change.risk !== risk) return false;
       if (!needle) return true;
-      return normalize(`${change.label} ${change.before} ${change.after}`).includes(needle);
+      return normalize(
+        `${change.title ?? ""} ${change.description ?? ""} ${change.label} ${change.before} ${change.after}`,
+      ).includes(needle);
     });
   }, [changes, query, risk]);
 
@@ -114,7 +116,7 @@ export function ChangesView({
             onChange={(event) => setQuery(event.target.value)}
             disabled={locked}
             placeholder="Buscar"
-            className="h-8 w-full rounded-md border border-line bg-surface pl-8 pr-2.5 text-xs text-ink placeholder:text-dim transition-colors focus:border-brass/50 disabled:opacity-40"
+            className="h-8 w-full rounded-md border border-line-strong bg-surface pl-8 pr-2.5 text-xs text-ink placeholder:text-dim transition-colors focus:border-brass/50 disabled:opacity-40"
           />
         </div>
 
@@ -293,6 +295,10 @@ function ChangeRow({
   const reduce = useReducedMotion();
   const delay = reduce ? 0 : Math.min(index * 0.015, 0.3);
   const id = `pick-${change.id}`;
+  // Sin title/description desde el backend, el nombre técnico hace de título.
+  const title = change.title?.trim() || change.label;
+  const description = change.description?.trim();
+  const technical = title !== change.label;
 
   return (
     <motion.li
@@ -318,18 +324,29 @@ function ChangeRow({
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <label
             htmlFor={change.pending && !locked ? id : undefined}
-            title={change.label}
-            className={`max-w-full truncate font-mono text-[12.5px] leading-4 ${
+            className={`max-w-full text-[13px] font-medium leading-snug ${
               change.pending ? (locked ? "text-ink" : "cursor-pointer text-ink") : "text-dim"
             }`}
           >
-            {change.label}
+            {title}
           </label>
           <Badge tone={change.risk === "safe" ? "safe" : "risk"}>
             {change.risk === "safe" ? "Seguro" : "Agresivo"}
           </Badge>
           {!change.pending && <span className="text-[11px] text-dim">Ya está así</span>}
         </div>
+
+        {description && (
+          <p className="mt-0.5 text-xs leading-relaxed text-muted">{description}</p>
+        )}
+
+        {technical && (
+          <Tip content="Nombre técnico">
+            <span className="mt-0.5 block max-w-full break-all font-mono text-[11px] leading-4 text-dim">
+              {change.label}
+            </span>
+          </Tip>
+        )}
 
         <div className="mt-1 flex items-center gap-1.5 text-xs leading-4">
           <span className={change.pending ? "text-muted" : "text-dim"}>{change.before}</span>

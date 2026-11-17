@@ -8,7 +8,7 @@ type Size = "sm" | "md";
 
 const variants: Record<Variant, string> = {
   primary:
-    "border border-brass bg-brass font-semibold text-[#221808] hover:bg-[#e0b56f] disabled:hover:bg-brass",
+    "border border-brass bg-brass font-semibold text-on-brass hover:bg-brass-hover disabled:hover:bg-brass",
   outline: "border border-line-strong bg-transparent text-ink hover:bg-raised",
   ghost: "border border-transparent text-muted hover:bg-raised hover:text-ink",
   quiet: "border border-transparent px-0 text-muted hover:text-ink",
@@ -55,7 +55,7 @@ export function Checkbox({ checked, onCheckedChange, disabled, label, id }: Chec
       className="grid size-4 shrink-0 place-items-center rounded-[4px] border border-line-strong bg-canvas transition-colors duration-150 data-[state=checked]:border-brass data-[state=checked]:bg-brass disabled:opacity-40"
     >
       <CheckboxPrimitive.Indicator>
-        <Check className="size-3 text-[#221808]" strokeWidth={3} />
+        <Check className="size-3 text-on-brass" strokeWidth={3} />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   );
@@ -80,27 +80,36 @@ export function Badge({ tone = "neutral", children }: { tone?: Tone; children: R
   );
 }
 
-export function Hint({ label, children }: { label: string; children: ReactNode }) {
+const tipClass =
+  "tip-motion z-[70] max-w-64 rounded-md border border-line bg-raised px-2.5 py-2 text-xs leading-snug text-muted shadow-lg";
+
+export function Tip({ content, children }: { content: ReactNode; children: ReactNode }) {
   return (
     <Tooltip.Root>
-      <Tooltip.Trigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          className="grid size-5 place-items-center rounded-full text-dim transition-colors hover:text-ink"
-        >
-          <Info className="size-3.5" />
-        </button>
-      </Tooltip.Trigger>
+      <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
       <Tooltip.Portal>
         <Tooltip.Content
           sideOffset={6}
           style={{ transformOrigin: "var(--radix-tooltip-content-transform-origin)" }}
-          className="tip-motion z-[70] max-w-64 rounded-md border border-line bg-raised px-2.5 py-2 text-xs leading-snug text-muted shadow-lg"
+          className={tipClass}
         >
-          {children}
+          {content}
         </Tooltip.Content>
       </Tooltip.Portal>
     </Tooltip.Root>
+  );
+}
+
+export function Hint({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Tip content={children}>
+      <button
+        type="button"
+        aria-label={label}
+        className="grid size-5 place-items-center rounded-full text-dim transition-colors hover:text-ink"
+      >
+        <Info className="size-3.5" />
+      </button>
+    </Tip>
   );
 }

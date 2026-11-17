@@ -4,25 +4,66 @@
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace;
 
-  --color-canvas: #0e1215;
-  --color-rail: #13181c;
-  --color-surface: #171d21;
-  --color-raised: #1d2429;
-  --color-line: #283137;
-  --color-line-strong: #39454d;
-  --color-ink: #e8e6e0;
-  --color-muted: #9aa3aa;
-  --color-dim: #7f8a92;
-  --color-brass: #d5a65f;
-  --color-safe: #8db99c;
-  --color-risk: #d18f85;
-
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
+/* Los componentes usan estos nombres; cada tema solo cambia los valores. */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-rail: var(--rail);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-dim: var(--dim);
+  --color-brass: var(--brass);
+  --color-brass-hover: var(--brass-hover);
+  --color-on-brass: var(--on-brass);
+  --color-safe: var(--safe);
+  --color-risk: var(--risk);
+}
+
 @layer base {
-  html {
+  :root {
+    --canvas: #0e1215;
+    --rail: #13181c;
+    --surface: #171d21;
+    --raised: #1d2429;
+    --line: #283137;
+    --line-strong: #6b7882;
+    --ink: #e8e6e0;
+    --muted: #9aa3aa;
+    --dim: #7f8a92;
+    --brass: #d5a65f;
+    --brass-hover: #e0b56f;
+    --on-brass: #221808;
+    --safe: #8db99c;
+    --risk: #d18f85;
+    --scrim: rgb(0 0 0 / 0.6);
+    --shadow-bar: 0 -10px 28px rgb(0 0 0 / 0.38);
     color-scheme: dark;
+  }
+
+  :root[data-theme="light"] {
+    --canvas: #f5f3ee;
+    --rail: #ece9e2;
+    --surface: #fdfcfa;
+    --raised: #ffffff;
+    --line: #dcd7cd;
+    --line-strong: #8f897f;
+    --ink: #1d2225;
+    --muted: #4b5257;
+    --dim: #5f666d;
+    --brass: #75561a;
+    --brass-hover: #61450f;
+    --on-brass: #fff8ec;
+    --safe: #2f6b45;
+    --risk: #a53d33;
+    --scrim: rgb(23 28 32 / 0.35);
+    --shadow-bar: 0 -10px 24px rgb(29 34 37 / 0.12);
+    color-scheme: light;
   }
 
   body {
@@ -30,11 +71,11 @@
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--color-brass) 32%, transparent);
+    background: color-mix(in srgb, var(--brass) 32%, transparent);
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-brass);
+    outline: 2px solid var(--brass);
     outline-offset: 2px;
   }
 
@@ -44,8 +85,21 @@
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: var(--color-line-strong) transparent;
+    scrollbar-color: var(--line-strong) transparent;
   }
+}
+
+/* Solo durante el cambio de tema, para que los colores migren sin animar todo siempre. */
+.theme-transition,
+.theme-transition *,
+.theme-transition *::before,
+.theme-transition *::after {
+  transition:
+    background-color 220ms var(--ease-out-strong),
+    border-color 220ms var(--ease-out-strong),
+    color 220ms var(--ease-out-strong),
+    fill 220ms var(--ease-out-strong),
+    stroke 220ms var(--ease-out-strong) !important;
 }
 
 @keyframes overlay-in {

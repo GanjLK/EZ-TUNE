@@ -9,7 +9,9 @@ import {
 } from "lucide-react";
 import type { ComponentType } from "react";
 import { EASE } from "../lib/motion";
+import type { ThemePref } from "../lib/theme";
 import { SECTION_META, type View } from "../views";
+import { ThemeSelect } from "./ThemeSelect";
 
 const ITEMS: { view: View; icon: ComponentType<{ className?: string }> }[] = [
   { view: "services", icon: SlidersHorizontal },
@@ -23,9 +25,11 @@ interface SidebarProps {
   view: View;
   onNavigate: (view: View) => void;
   counts: Record<View, number>;
+  theme: ThemePref;
+  onTheme: (pref: ThemePref) => void;
 }
 
-export function Sidebar({ view, onNavigate, counts }: SidebarProps) {
+export function Sidebar({ view, onNavigate, counts, theme, onTheme }: SidebarProps) {
   return (
     <aside className="flex w-[228px] shrink-0 flex-col border-r border-line bg-rail">
       <div className="flex h-16 items-center gap-2.5 px-4">
@@ -85,6 +89,10 @@ export function Sidebar({ view, onNavigate, counts }: SidebarProps) {
         </ul>
       </nav>
 
+      <div className="px-3 py-3">
+        <ThemeSelect pref={theme} onChange={onTheme} />
+      </div>
+
       <div className="flex items-center gap-2 border-t border-line px-4 py-3 text-[11px] text-dim">
         <Lock className="size-3.5 shrink-0" />
         Permisos de administrador
@@ -96,9 +104,17 @@ export function Sidebar({ view, onNavigate, counts }: SidebarProps) {
 function LogoMark() {
   return (
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <rect x="0.75" y="0.75" width="22.5" height="22.5" rx="6.25" stroke="#39454d" strokeWidth="1.5" />
-      <path d="M7 8.5h10M7 12h7" stroke="#e8e6e0" strokeWidth="1.6" strokeLinecap="round" />
-      <path d="M7 15.5h4" stroke="#d5a65f" strokeWidth="1.6" strokeLinecap="round" />
+      <rect
+        x="0.75"
+        y="0.75"
+        width="22.5"
+        height="22.5"
+        rx="6.25"
+        className="stroke-line"
+        strokeWidth="1.5"
+      />
+      <path d="M7 8.5h10M7 12h7" className="stroke-ink" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M7 15.5h4" className="stroke-brass" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 }

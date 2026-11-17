@@ -67,7 +67,7 @@ export function AppsView({
             onChange={(event) => setQuery(event.target.value)}
             disabled={locked}
             placeholder="Buscar"
-            className="h-8 w-full rounded-md border border-line bg-surface pl-8 pr-2.5 text-xs text-ink placeholder:text-dim transition-colors focus:border-brass/50 disabled:opacity-40"
+            className="h-8 w-full rounded-md border border-line-strong bg-surface pl-8 pr-2.5 text-xs text-ink placeholder:text-dim transition-colors focus:border-brass/50 disabled:opacity-40"
           />
         </div>
 

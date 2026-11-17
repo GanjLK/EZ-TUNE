@@ -4,6 +4,7 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import { FolderOpen, RefreshCw } from "lucide-react";
 import { api, type AppPackage, type BackupInfo, type Change, type ItemResult } from "./api";
 import { backupDate, errorText, plural } from "./lib/format";
+import { applyTheme, readTheme, rememberTheme, type ThemePref } from "./lib/theme";
 import type { View } from "./views";
 import { SECTION_META } from "./views";
 import { ActionBar } from "./components/ActionBar";
@@ -21,6 +22,7 @@ type Operation = "scan" | "apply" | "restore" | "remove";
 
 export default function App() {
   const [view, setView] = useState<View>("services");
+  const [theme, setTheme] = useState<ThemePref>(readTheme);
   const [changes, setChanges] = useState<Change[] | null>(null);
   const [changesError, setChangesError] = useState<string | null>(null);
   const [maximo, setMaximo] = useState(true);
@@ -45,6 +47,23 @@ export default function App() {
 
   const locked = operation !== null;
   const scanning = operation === "scan";
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    if (theme !== "system") return;
+    const media = window.matchMedia("(prefers-color-scheme: light)");
+    const onChange = () => applyTheme("system");
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, [theme]);
+
+  function changeTheme(pref: ThemePref) {
+    rememberTheme(pref);
+    setTheme(pref);
+  }
 
   const dismissToast = useCallback((id: number) => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
@@ -482,7 +501,13 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <Tooltip.Provider delayDuration={250}>
         <div className="flex h-screen overflow-hidden bg-canvas">
-          <Sidebar view={view} onNavigate={setView} counts={counts} />
+          <Sidebar
+            view={view}
+            onNavigate={setView}
+            counts={counts}
+            theme={theme}
+            onTheme={changeTheme}
+          />
 
           <main className="flex min-w-0 flex-1 flex-col">
             <SectionHeader

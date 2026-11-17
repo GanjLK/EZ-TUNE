@@ -24,7 +24,7 @@ export function ConfirmDialog({ request, onCancel }: ConfirmDialogProps) {
       }}
     >
       <AlertDialog.Portal>
-        <AlertDialog.Overlay className="overlay-motion fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px]" />
+        <AlertDialog.Overlay className="overlay-motion fixed inset-0 z-50 bg-[color:var(--scrim)] backdrop-blur-[2px]" />
         <AlertDialog.Content asChild>
           <div className="panel-host pointer-events-none fixed inset-0 z-50 grid place-items-center overflow-y-auto p-6">
             <div className="panel-body pointer-events-auto w-full max-w-sm rounded-xl border border-line bg-raised p-5 shadow-2xl">

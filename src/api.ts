@@ -7,6 +7,8 @@ export interface Change {
   id: string;
   group: Group;
   label: string;
+  title: string;
+  description: string;
   risk: Risk;
   before: string;
   after: string;

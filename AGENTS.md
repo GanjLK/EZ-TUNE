@@ -24,4 +24,4 @@ App de escritorio (Rust + egui) para gestionar el debloat de Windows: servicios,
 
 ## Compilar
 
-Toolchain `stable-x86_64-pc-windows-gnu`. Verificar con `cargo test` y `cargo clippy --tests`. Ejecutable: `cargo build --release` → `target/release/debloat.exe`.
+Toolchain `stable-x86_64-pc-windows-msvc`. Verificar con `cargo test` y `cargo clippy --tests`. Ejecutable: `cargo build --release` → `target/release/debloat.exe`.

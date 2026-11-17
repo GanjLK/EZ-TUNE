@@ -1,0 +1,137 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+
+  --color-canvas: #0e1215;
+  --color-rail: #13181c;
+  --color-surface: #171d21;
+  --color-raised: #1d2429;
+  --color-line: #283137;
+  --color-line-strong: #39454d;
+  --color-ink: #e8e6e0;
+  --color-muted: #9aa3aa;
+  --color-dim: #7f8a92;
+  --color-brass: #d5a65f;
+  --color-safe: #8db99c;
+  --color-risk: #d18f85;
+
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-brass) 32%, transparent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brass);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes overlay-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+
+@keyframes panel-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes progress-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+.overlay-motion[data-state="open"] {
+  animation: overlay-in 160ms var(--ease-out-strong);
+}
+
+.overlay-motion[data-state="closed"] {
+  animation: overlay-out 120ms var(--ease-out-strong);
+}
+
+.panel-host[data-state="open"] {
+  animation: overlay-in 160ms var(--ease-out-strong);
+}
+
+.panel-host[data-state="closed"] {
+  animation: overlay-out 120ms var(--ease-out-strong);
+}
+
+.panel-host[data-state="open"] .panel-body {
+  animation: panel-in 220ms var(--ease-out-strong);
+}
+
+.panel-host[data-state="closed"] .panel-body {
+  animation: panel-out 120ms var(--ease-out-strong);
+}
+
+.tip-motion[data-state="delayed-open"] {
+  animation: tip-in 140ms var(--ease-out-strong);
+}
+
+.progress-sweep {
+  animation: progress-sweep 1.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay-motion,
+  .panel-host,
+  .panel-host .panel-body,
+  .tip-motion,
+  .progress-sweep {
+    animation: none;
+  }
+
+  .progress-sweep {
+    transform: translateX(60%);
+  }
+}

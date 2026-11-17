@@ -1,8 +1,557 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, MotionConfig } from "framer-motion";
+import * as Tooltip from "@radix-ui/react-tooltip";
+import { FolderOpen, RefreshCw } from "lucide-react";
+import { api, type AppPackage, type BackupInfo, type Change, type ItemResult } from "./api";
+import { backupDate, errorText, plural } from "./lib/format";
+import type { View } from "./views";
+import { SECTION_META } from "./views";
+import { ActionBar } from "./components/ActionBar";
+import { AppsView } from "./components/AppsView";
+import { BackupsView } from "./components/BackupsView";
+import { ChangesView } from "./components/ChangesView";
+import { ConfirmDialog, type ConfirmRequest } from "./components/ConfirmDialog";
+import { ProgressOverlay, type Progress } from "./components/ProgressOverlay";
+import { SectionHeader, type Stat } from "./components/SectionHeader";
+import { Sidebar } from "./components/Sidebar";
+import { Toasts, type Toast } from "./components/Toasts";
+import { Button } from "./components/ui";
+
+type Operation = "scan" | "apply" | "restore" | "remove";
+
 export default function App() {
+  const [view, setView] = useState<View>("services");
+  const [changes, setChanges] = useState<Change[] | null>(null);
+  const [changesError, setChangesError] = useState<string | null>(null);
+  const [maximo, setMaximo] = useState(true);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [results, setResults] = useState<Record<string, ItemResult>>({});
+  const [operation, setOperation] = useState<Operation | null>("scan");
+
+  const [apps, setApps] = useState<AppPackage[] | null>(null);
+  const [appsError, setAppsError] = useState<string | null>(null);
+  const [appsLoading, setAppsLoading] = useState(false);
+  const [selectedApps, setSelectedApps] = useState<Set<string>>(() => new Set());
+  const [appResults, setAppResults] = useState<Record<string, ItemResult>>({});
+
+  const [backups, setBackups] = useState<BackupInfo[] | null>(null);
+  const [backupsError, setBackupsError] = useState<string | null>(null);
+  const [backupsLoading, setBackupsLoading] = useState(false);
+
+  const [dialog, setDialog] = useState<ConfirmRequest | null>(null);
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const toastSeq = useRef(0);
+
+  const locked = operation !== null;
+  const scanning = operation === "scan";
+
+  const dismissToast = useCallback((id: number) => {
+    setToasts((current) => current.filter((toast) => toast.id !== id));
+  }, []);
+
+  const toast = useCallback(
+    (text: string) => {
+      const id = ++toastSeq.current;
+      setToasts((current) => [...current.slice(-2), { id, text }]);
+      window.setTimeout(() => dismissToast(id), 7000);
+    },
+    [dismissToast],
+  );
+
+  const runScan = useCallback(
+    async (mode: boolean) => {
+      setOperation("scan");
+      setChangesError(null);
+      try {
+        const next = await api.scan(mode);
+        setChanges(next);
+        setResults({});
+        setSelected(new Set(next.filter((change) => change.pending && change.selected).map((change) => change.id)));
+        return true;
+      } catch (error) {
+        const message = errorText(error);
+        setChangesError(message);
+        toast(`No se pudo leer el estado de Windows: ${message}`);
+        return false;
+      } finally {
+        setOperation(null);
+      }
+    },
+    [toast],
+  );
+
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void runScan(true);
+  }, [runScan]);
+
+  const loadApps = useCallback(
+    async (preselect: boolean) => {
+      setAppsLoading(true);
+      setAppsError(null);
+      try {
+        const list = await api.listApps();
+        setApps(list);
+        setAppResults({});
+        setSelectedApps(
+          preselect ? new Set(list.filter((app) => app.suggested).map((app) => app.fullName)) : new Set(),
+        );
+      } catch (error) {
+        const message = errorText(error);
+        setAppsError(message);
+        toast(`No se pudieron leer las apps instaladas: ${message}`);
+      } finally {
+        setAppsLoading(false);
+      }
+    },
+    [toast],
+  );
+
+  useEffect(() => {
+    if (view === "apps" && apps === null && !appsLoading && !appsError && !locked) {
+      void loadApps(true);
+    }
+  }, [view, apps, appsLoading, appsError, locked, loadApps]);
+
+  const loadBackups = useCallback(async () => {
+    setBackupsLoading(true);
+    setBackupsError(null);
+    try {
+      setBackups(await api.listBackups());
+    } catch (error) {
+      const message = errorText(error);
+      setBackupsError(message);
+      toast(`No se pudieron leer los respaldos: ${message}`);
+    } finally {
+      setBackupsLoading(false);
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    if (view === "backups" && backups === null && !backupsLoading && !backupsError && !locked) {
+      void loadBackups();
+    }
+  }, [view, backups, backupsLoading, backupsError, locked, loadBackups]);
+
+  const changeById = useMemo(() => {
+    return new Map((changes ?? []).map((change) => [change.id, change]));
+  }, [changes]);
+
+  const groupChanges = useMemo(() => {
+    if (view === "apps" || view === "backups") return [];
+    return (changes ?? []).filter((change) => change.group === view);
+  }, [changes, view]);
+
+  const selectedIds = useMemo(
+    () => [...selected].filter((id) => changeById.get(id)?.pending && changeById.get(id)?.group === view),
+    [selected, changeById, view],
+  );
+
+  const aggressiveCount = selectedIds.filter(
+    (id) => changeById.get(id)?.risk === "aggressive",
+  ).length;
+
+  const counts = useMemo(() => {
+    const next: Record<View, number> = {
+      services: 0,
+      tasks: 0,
+      privacy: 0,
+      apps: selectedApps.size,
+      backups: 0,
+    };
+    for (const change of changes ?? []) {
+      if (change.pending && selected.has(change.id)) next[change.group] += 1;
+    }
+    return next;
+  }, [changes, selected, selectedApps]);
+
+  const stats = useMemo<Stat[]>(() => {
+    if (view === "apps") {
+      const list = apps ?? [];
+      return [
+        { label: "Instaladas", value: apps === null ? "…" : list.length },
+        { label: "Sugeridas", value: apps === null ? "…" : list.filter((app) => app.suggested).length },
+        { label: "Seleccionadas", value: selectedApps.size, accent: selectedApps.size > 0 },
+      ];
+    }
+    if (view === "backups") {
+      const latest = backups?.[0];
+      const date = latest ? backupDate(latest.name) : null;
+      return [
+        { label: "Respaldos", value: backups === null ? "…" : backups.length },
+        { label: "Más reciente", value: date?.short ?? "…" },
+      ];
+    }
+    const pendingCount = groupChanges.filter((change) => change.pending).length;
+    const selectedCount = groupChanges.filter(
+      (change) => change.pending && selected.has(change.id),
+    ).length;
+    return [
+      { label: "Por cambiar", value: changes === null ? "…" : pendingCount },
+      { label: "Ya optimizados", value: changes === null ? "…" : groupChanges.length - pendingCount },
+      { label: "Seleccionados", value: selectedCount, accent: selectedCount > 0 },
+    ];
+  }, [view, apps, selectedApps, backups, groupChanges, selected, changes]);
+
+  async function setMaximoAndScan(value: boolean) {
+    setMaximo(value);
+    const ready = await runScan(value);
+    if (!ready) setMaximo(!value);
+  }
+
+  function toggleChange(id: string, checked: boolean) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+    setResults((current) => {
+      if (!(id in current)) return current;
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
+  }
+
+  function bulkChanges(ids: string[], checked: boolean) {
+    setSelected((current) => {
+      const next = new Set(current);
+      for (const id of ids) {
+        if (checked) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+    if (!checked) return;
+    setResults((current) => {
+      const next = { ...current };
+      for (const id of ids) delete next[id];
+      return next;
+    });
+  }
+
+  function toggleApp(fullName: string, checked: boolean) {
+    setSelectedApps((current) => {
+      const next = new Set(current);
+      if (checked) next.add(fullName);
+      else next.delete(fullName);
+      return next;
+    });
+    setAppResults((current) => {
+      if (!(fullName in current)) return current;
+      const next = { ...current };
+      delete next[fullName];
+      return next;
+    });
+  }
+
+  function bulkApps(fullNames: string[], checked: boolean) {
+    setSelectedApps((current) => {
+      const next = new Set(current);
+      for (const fullName of fullNames) {
+        if (checked) next.add(fullName);
+        else next.delete(fullName);
+      }
+      return next;
+    });
+    if (!checked) return;
+    setAppResults((current) => {
+      const next = { ...current };
+      for (const fullName of fullNames) delete next[fullName];
+      return next;
+    });
+  }
+
+  function askApply() {
+    const ids = selectedIds;
+    if (ids.length === 0) return;
+    setDialog({
+      title: `Aplicar ${plural(ids.length, "cambio", "cambios")}`,
+      description:
+        "Antes de tocar Windows se guarda un respaldo y se crea un punto de restauración. Si algo sale mal, puedes volver atrás desde Respaldos.",
+      detail:
+        aggressiveCount > 0
+          ? `Incluye ${plural(aggressiveCount, "cambio agresivo", "cambios agresivos")}. Pueden afectar funciones que uses.`
+          : undefined,
+      confirmLabel: ids.length === 1 ? "Aplicar cambio" : "Aplicar cambios",
+      onConfirm: () => void applyChanges(ids),
+    });
+  }
+
+  async function applyChanges(ids: string[]) {
+    setDialog(null);
+    setProgress({ kind: "apply", title: "Aplicando cambios", stage: "running", log: [] });
+    setOperation("apply");
+    try {
+      const report = await api.apply(ids, maximo);
+      const byId: Record<string, ItemResult> = {};
+      for (const item of report.results) byId[item.id] = item;
+      const ok = report.results.filter((item) => item.ok).length;
+      setResults((current) => ({ ...current, ...byId }));
+      setSelected((current) => {
+        const next = new Set(current);
+        for (const id of ids) next.delete(id);
+        return next;
+      });
+      setBackups(null);
+      setProgress({
+        kind: "apply",
+        title: "Aplicando cambios",
+        stage: "done",
+        log: report.log,
+        summary: { ok, fail: report.results.length - ok, okLabel: "Aplicados", failLabel: "Con error" },
+        restart: true,
+        emptyNote:
+          report.results.length === 0
+            ? "No se aplicó ningún cambio. Revisa el registro para ver por qué."
+            : undefined,
+      });
+    } catch (error) {
+      const message = errorText(error);
+      setProgress(null);
+      toast(`No se pudieron aplicar los cambios: ${message}`);
+    } finally {
+      setOperation(null);
+    }
+  }
+
+  function askRestore(backup: BackupInfo) {
+    const date = backupDate(backup.name);
+    setDialog({
+      title: "Restaurar este respaldo",
+      description: `Se volverán a escribir ${
+        backup.count === null
+          ? "los ajustes guardados"
+          : plural(backup.count, "ajuste guardado", "ajustes guardados")
+      }${date ? ` del ${date.long}` : ""}. Reinicia el equipo al terminar.`,
+      detail: backup.error ?? undefined,
+      confirmLabel: "Restaurar",
+      onConfirm: () => void restoreBackup(backup),
+    });
+  }
+
+  async function restoreBackup(backup: BackupInfo) {
+    setDialog(null);
+    setProgress({ kind: "restore", title: "Restaurando respaldo", stage: "running", log: [] });
+    setOperation("restore");
+    try {
+      const log = await api.restore(backup.path);
+      setProgress({ kind: "restore", title: "Restaurando respaldo", stage: "done", log, restart: true });
+    } catch (error) {
+      const message = errorText(error);
+      setProgress(null);
+      toast(`No se pudo restaurar el respaldo: ${message}`);
+    } finally {
+      setOperation(null);
+    }
+  }
+
+  function askRemove() {
+    const fullNames = [...selectedApps];
+    if (fullNames.length === 0) return;
+    const notSuggested = fullNames.filter(
+      (fullName) => !apps?.find((app) => app.fullName === fullName)?.suggested,
+    ).length;
+    setDialog({
+      title: `Quitar ${plural(fullNames.length, "app", "apps")}`,
+      description:
+        "Se quitan para tu cuenta. Windows no las reinstala solo; puedes volver a instalarlas desde la Store cuando quieras.",
+      detail:
+        notSuggested > 0
+          ? `Incluye ${plural(notSuggested, "app que no está en la lista de sugeridas", "apps que no están en la lista de sugeridas")}. Revísalas antes de continuar.`
+          : undefined,
+      confirmLabel: "Quitar apps",
+      danger: true,
+      onConfirm: () => void removeSelectedApps(fullNames),
+    });
+  }
+
+  async function removeSelectedApps(fullNames: string[]) {
+    setDialog(null);
+    setProgress({ kind: "remove", title: "Quitando apps", stage: "running", log: [] });
+    setOperation("remove");
+    try {
+      const removed = await api.removeApps(fullNames);
+      const byId: Record<string, ItemResult> = {};
+      for (const item of removed) byId[item.id] = item;
+      const ok = removed.filter((item) => item.ok).length;
+      const log = removed.map((item) => {
+        const name = apps?.find((app) => app.fullName === item.id)?.name ?? item.id;
+        return `${name}: ${item.message}`;
+      });
+      setAppResults((current) => ({ ...current, ...byId }));
+      setSelectedApps(new Set());
+      setProgress({
+        kind: "remove",
+        title: "Quitando apps",
+        stage: "done",
+        log,
+        summary: { ok, fail: removed.length - ok, okLabel: "Quitadas", failLabel: "Con error" },
+      });
+    } catch (error) {
+      const message = errorText(error);
+      setProgress(null);
+      toast(`No se pudieron quitar las apps: ${message}`);
+    } finally {
+      setOperation(null);
+    }
+  }
+
+  const closeProgress = useCallback(() => {
+    const kind = progress?.kind;
+    setProgress(null);
+    if (kind === "restore") {
+      setBackups(null);
+      void runScan(maximo);
+    } else if (kind === "remove") {
+      void loadApps(false);
+    }
+  }, [progress, runScan, maximo, loadApps]);
+
+  async function openBackupsFolder() {
+    try {
+      await api.openBackupsFolder();
+    } catch (error) {
+      toast(`No se pudo abrir la carpeta: ${errorText(error)}`);
+    }
+  }
+
+  const meta = SECTION_META[view];
+
+  let headerAction = (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={() => void runScan(maximo)}
+      disabled={locked}
+    >
+      <RefreshCw className={`size-3.5 ${scanning ? "animate-spin motion-reduce:animate-none" : ""}`} />
+      Volver a escanear
+    </Button>
+  );
+
+  if (view === "apps") {
+    headerAction = (
+      <Button variant="outline" size="sm" onClick={() => void loadApps(true)} disabled={locked || appsLoading}>
+        <RefreshCw className={`size-3.5 ${appsLoading ? "animate-spin motion-reduce:animate-none" : ""}`} />
+        Volver a cargar
+      </Button>
+    );
+  } else if (view === "backups") {
+    headerAction = (
+      <Button variant="outline" size="sm" onClick={() => void openBackupsFolder()} disabled={locked}>
+        <FolderOpen className="size-3.5" />
+        Abrir carpeta
+      </Button>
+    );
+  }
+
+  const bar =
+    view === "apps"
+      ? selectedApps.size > 0
+        ? {
+            title: plural(selectedApps.size, "app seleccionada", "apps seleccionadas"),
+            hint: undefined,
+            primaryLabel: `Quitar ${plural(selectedApps.size, "app", "apps")}`,
+            secondaryLabel: "Volver a cargar",
+            danger: true,
+            onPrimary: askRemove,
+            onSecondary: () => void loadApps(true),
+          }
+        : null
+      : view !== "backups" && selectedIds.length > 0
+        ? {
+            title: plural(selectedIds.length, "cambio seleccionado", "cambios seleccionados"),
+            hint:
+              aggressiveCount > 0
+                ? `Incluye ${plural(aggressiveCount, "cambio agresivo", "cambios agresivos")}.`
+                : undefined,
+            primaryLabel: `Aplicar ${plural(selectedIds.length, "cambio", "cambios")}`,
+            secondaryLabel: "Volver a escanear",
+            danger: false,
+            onPrimary: askApply,
+            onSecondary: () => void runScan(maximo),
+          }
+        : null;
+
   return (
-    <main style={{ padding: 24, fontFamily: "system-ui, sans-serif" }}>
-      <h1>Debloat</h1>
-      <p>Ajustes de Windows.</p>
-    </main>
+    <MotionConfig reducedMotion="user">
+      <Tooltip.Provider delayDuration={250}>
+        <div className="flex h-screen overflow-hidden bg-canvas">
+          <Sidebar view={view} onNavigate={setView} counts={counts} />
+
+          <main className="flex min-w-0 flex-1 flex-col">
+            <SectionHeader
+              title={meta.title}
+              description={meta.description}
+              stats={stats}
+              actions={headerAction}
+            />
+
+            {view === "apps" ? (
+              <AppsView
+                apps={apps}
+                selected={selectedApps}
+                results={appResults}
+                error={appsError}
+                locked={locked || appsLoading}
+                onToggle={toggleApp}
+                onBulk={bulkApps}
+                onReload={() => void loadApps(true)}
+              />
+            ) : view === "backups" ? (
+              <BackupsView
+                backups={backups}
+                error={backupsError}
+                locked={locked || backupsLoading}
+                onRestore={askRestore}
+                onReload={() => void loadBackups()}
+              />
+            ) : (
+              <ChangesView
+                key={view}
+                group={view}
+                changes={groupChanges}
+                selected={selected}
+                results={results}
+                loading={changes === null && changesError === null}
+                error={changesError}
+                locked={locked}
+                scanning={scanning}
+                maximo={maximo}
+                onMaximo={setMaximoAndScan}
+                onToggle={toggleChange}
+                onBulk={bulkChanges}
+                onRescan={() => void runScan(maximo)}
+              />
+            )}
+          </main>
+
+          <AnimatePresence>
+            {bar && (
+              <ActionBar
+                key="bar"
+                title={bar.title}
+                hint={bar.hint}
+                primaryLabel={bar.primaryLabel}
+                secondaryLabel={bar.secondaryLabel}
+                danger={bar.danger}
+                locked={locked}
+                onPrimary={bar.onPrimary}
+                onSecondary={bar.onSecondary}
+              />
+            )}
+          </AnimatePresence>
+
+          <ConfirmDialog request={dialog} onCancel={() => setDialog(null)} />
+          <ProgressOverlay progress={progress} onClose={closeProgress} />
+          <Toasts toasts={toasts} onDismiss={dismissToast} />
+        </div>
+      </Tooltip.Provider>
+    </MotionConfig>
   );
 }

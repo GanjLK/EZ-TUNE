@@ -1,0 +1,358 @@
+import { useMemo, useState } from "react";
+import * as Switch from "@radix-ui/react-switch";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import {
+  ArrowRight,
+  ChevronDown,
+  CircleCheck,
+  CircleX,
+  RefreshCw,
+  Search,
+  SearchX,
+} from "lucide-react";
+import type { Change, Group, ItemResult, Risk } from "../api";
+import { normalize } from "../lib/format";
+import { EASE, layoutTransition } from "../lib/motion";
+import { SECTION_META } from "../views";
+import { ListSkeleton } from "./Skeletons";
+import { EmptyState, ErrorBanner } from "./States";
+import { Badge, Button, Checkbox, Hint } from "./ui";
+
+type RiskFilter = "all" | Risk;
+
+const RISK_OPTIONS: { value: RiskFilter; label: string }[] = [
+  { value: "all", label: "Todos" },
+  { value: "safe", label: "Seguros" },
+  { value: "aggressive", label: "Agresivos" },
+];
+
+interface ChangesViewProps {
+  group: Group;
+  changes: Change[];
+  selected: Set<string>;
+  results: Record<string, ItemResult>;
+  loading: boolean;
+  error: string | null;
+  locked: boolean;
+  scanning: boolean;
+  maximo: boolean;
+  onMaximo: (value: boolean) => void;
+  onToggle: (id: string, checked: boolean) => void;
+  onBulk: (ids: string[], checked: boolean) => void;
+  onRescan: () => void;
+}
+
+export function ChangesView({
+  group,
+  changes,
+  selected,
+  results,
+  loading,
+  error,
+  locked,
+  scanning,
+  maximo,
+  onMaximo,
+  onToggle,
+  onBulk,
+  onRescan,
+}: ChangesViewProps) {
+  const [query, setQuery] = useState("");
+  const [risk, setRisk] = useState<RiskFilter>("all");
+  const [showDone, setShowDone] = useState(false);
+
+  const filtered = useMemo(() => {
+    const needle = normalize(query.trim());
+    return changes.filter((change) => {
+      if (risk !== "all" && change.risk !== risk) return false;
+      if (!needle) return true;
+      return normalize(`${change.label} ${change.before} ${change.after}`).includes(needle);
+    });
+  }, [changes, query, risk]);
+
+  const pendingRows = filtered.filter((change) => change.pending);
+  const doneRows = filtered.filter((change) => !change.pending);
+
+  const safeIds = pendingRows.filter((change) => change.risk === "safe").map((change) => change.id);
+  const pendingIds = pendingRows.map((change) => change.id);
+  const visibleIds = filtered.map((change) => change.id);
+  const hasVisibleSelection = visibleIds.some((id) => selected.has(id));
+  const filtering = query.trim() !== "" || risk !== "all";
+  const section = SECTION_META[group].nav;
+
+  function clearFilters() {
+    setQuery("");
+    setRisk("all");
+  }
+
+  function renderRow(change: Change, index: number) {
+    return (
+      <ChangeRow
+        key={change.id}
+        change={change}
+        index={index}
+        checked={change.pending && selected.has(change.id)}
+        result={results[change.id]}
+        locked={locked}
+        onToggle={onToggle}
+      />
+    );
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-6 py-3">
+        <div className="relative w-52">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-dim" />
+          <label htmlFor={`search-${group}`} className="sr-only">
+            Buscar en {section}
+          </label>
+          <input
+            id={`search-${group}`}
+            type="text"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            disabled={locked}
+            placeholder="Buscar"
+            className="h-8 w-full rounded-md border border-line bg-surface pl-8 pr-2.5 text-xs text-ink placeholder:text-dim transition-colors focus:border-brass/50 disabled:opacity-40"
+          />
+        </div>
+
+        <div
+          role="group"
+          aria-label="Filtrar por riesgo"
+          className="flex items-center gap-0.5 rounded-md border border-line bg-surface p-0.5"
+        >
+          {RISK_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={risk === option.value}
+              disabled={locked}
+              onClick={() => setRisk(option.value)}
+              className={`h-7 rounded-[4px] px-2.5 text-[12px] transition-colors duration-150 disabled:opacity-40 ${
+                risk === option.value
+                  ? "bg-raised text-ink"
+                  : "text-muted hover:text-ink"
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+
+        {group === "services" && (
+          <div className="flex items-center gap-1.5">
+            <label htmlFor="maximo" className="text-xs text-muted">
+              Modo máximo
+            </label>
+            <Switch.Root
+              id="maximo"
+              checked={maximo}
+              onCheckedChange={onMaximo}
+              disabled={locked}
+              aria-label="Modo máximo"
+              className="relative h-5 w-9 rounded-full border border-line-strong bg-raised transition-colors duration-150 data-[state=checked]:border-brass/60 data-[state=checked]:bg-brass/25 disabled:opacity-40"
+            >
+              <Switch.Thumb className="block size-3.5 translate-x-0.5 rounded-full bg-muted transition-transform duration-150 data-[state=checked]:translate-x-[18px] data-[state=checked]:bg-brass" />
+            </Switch.Root>
+            <Hint label="Qué hace el modo máximo">
+              Deshabilita también los servicios que suelen quedar en manual, salvo los que
+              Windows necesita. Puede afectar funciones que uses.
+            </Hint>
+          </div>
+        )}
+
+        <div className="ml-auto flex items-center gap-3">
+          <Button
+            variant="quiet"
+            disabled={locked || safeIds.length === 0}
+            onClick={() => onBulk(safeIds, true)}
+          >
+            Solo seguros
+          </Button>
+          <Button
+            variant="quiet"
+            disabled={locked || pendingIds.length === 0}
+            onClick={() => onBulk(pendingIds, true)}
+          >
+            Todo
+          </Button>
+          <Button
+            variant="quiet"
+            disabled={locked || !hasVisibleSelection}
+            onClick={() => onBulk(visibleIds, false)}
+          >
+            Nada
+          </Button>
+        </div>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="px-6 pb-28 pt-2">
+          {error && (
+            <div className="mt-2">
+              <ErrorBanner message={error} onRetry={locked ? undefined : onRescan} />
+            </div>
+          )}
+
+          {loading ? (
+            <ListSkeleton rows={7} label={`Leyendo ${section.toLowerCase()} de Windows`} />
+          ) : error && changes.length === 0 ? null : filtered.length === 0 ? (
+            filtering ? (
+              <EmptyState
+                icon={<SearchX className="size-4" />}
+                title="Ningún cambio coincide"
+                description="Prueba con otra palabra o quita los filtros de riesgo."
+                action={
+                  <Button variant="outline" size="sm" onClick={clearFilters}>
+                    Limpiar filtros
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={<CircleCheck className="size-4" />}
+                title={`Nada pendiente en ${section.toLowerCase()}`}
+                description="Windows ya está como lo deja Debloat. Vuelve a escanear si cambiaste algo en el sistema."
+                action={
+                  <Button variant="outline" size="sm" onClick={onRescan} disabled={locked}>
+                    <RefreshCw className={`size-3.5 ${scanning ? "animate-spin" : ""}`} />
+                    Volver a escanear
+                  </Button>
+                }
+              />
+            )
+          ) : (
+            <>
+              {pendingRows.length > 0 && (
+                <ul aria-label={`Cambios pendientes en ${section.toLowerCase()}`}>
+                  {pendingRows.map((change, index) => renderRow(change, index))}
+                </ul>
+              )}
+
+              {doneRows.length > 0 && (
+                <div className={pendingRows.length > 0 ? "mt-4" : ""}>
+                  <button
+                    type="button"
+                    onClick={() => setShowDone((value) => !value)}
+                    aria-expanded={showDone}
+                    className="flex h-8 w-full items-center gap-1.5 rounded-md px-1 text-xs text-muted transition-colors hover:text-ink"
+                  >
+                    <motion.span
+                      animate={{ rotate: showDone ? 0 : -90 }}
+                      transition={{ duration: 0.16, ease: EASE }}
+                    >
+                      <ChevronDown className="size-3.5" />
+                    </motion.span>
+                    Ya optimizados
+                    <span className="text-dim">({doneRows.length})</span>
+                    <span className="ml-2 h-px flex-1 bg-line" aria-hidden="true" />
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {showDone && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.2, ease: EASE }}
+                        className="overflow-hidden"
+                      >
+                        <ul aria-label="Cambios ya aplicados">
+                          {doneRows.map((change, index) => renderRow(change, index))}
+                        </ul>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ChangeRow({
+  change,
+  index,
+  checked,
+  result,
+  locked,
+  onToggle,
+}: {
+  change: Change;
+  index: number;
+  checked: boolean;
+  result?: ItemResult;
+  locked: boolean;
+  onToggle: (id: string, checked: boolean) => void;
+}) {
+  const reduce = useReducedMotion();
+  const delay = reduce ? 0 : Math.min(index * 0.015, 0.3);
+  const id = `pick-${change.id}`;
+
+  return (
+    <motion.li
+      layout="position"
+      initial={{ opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0, transition: { duration: 0.18, ease: EASE, delay } }}
+      transition={{ layout: layoutTransition }}
+      className={`flex items-start gap-3 border-b border-line/70 py-2.5 pr-2 transition-colors ${
+        change.pending ? "hover:bg-surface/50" : ""
+      } ${checked ? "bg-brass/[0.05]" : ""}`}
+    >
+      <div className="grid size-7 shrink-0 place-items-center">
+        <Checkbox
+          id={id}
+          checked={checked}
+          disabled={!change.pending || locked}
+          onCheckedChange={(value) => onToggle(change.id, value)}
+          label={`Seleccionar ${change.label}`}
+        />
+      </div>
+
+      <div className="min-w-0 flex-1 pt-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <label
+            htmlFor={change.pending && !locked ? id : undefined}
+            title={change.label}
+            className={`max-w-full truncate font-mono text-[12.5px] leading-4 ${
+              change.pending ? (locked ? "text-ink" : "cursor-pointer text-ink") : "text-dim"
+            }`}
+          >
+            {change.label}
+          </label>
+          <Badge tone={change.risk === "safe" ? "safe" : "risk"}>
+            {change.risk === "safe" ? "Seguro" : "Agresivo"}
+          </Badge>
+          {!change.pending && <span className="text-[11px] text-dim">Ya está así</span>}
+        </div>
+
+        <div className="mt-1 flex items-center gap-1.5 text-xs leading-4">
+          <span className={change.pending ? "text-muted" : "text-dim"}>{change.before}</span>
+          <ArrowRight className="size-3 shrink-0 text-dim/70" aria-hidden="true" />
+          <span className={change.pending ? "text-ink" : "text-dim"}>{change.after}</span>
+        </div>
+
+        {result && (
+          <div
+            className={`mt-1 flex items-start gap-1.5 text-[11px] leading-snug ${
+              result.ok ? "text-safe" : "text-risk"
+            }`}
+            title={result.message}
+          >
+            {result.ok ? (
+              <CircleCheck className="mt-px size-3 shrink-0" />
+            ) : (
+              <CircleX className="mt-px size-3 shrink-0" />
+            )}
+            <span className="truncate">{result.message}</span>
+          </div>
+        )}
+      </div>
+    </motion.li>
+  );
+}

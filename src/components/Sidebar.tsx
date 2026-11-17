@@ -1,0 +1,104 @@
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  Archive,
+  CalendarClock,
+  Lock,
+  Package,
+  ShieldCheck,
+  SlidersHorizontal,
+} from "lucide-react";
+import type { ComponentType } from "react";
+import { EASE } from "../lib/motion";
+import { SECTION_META, type View } from "../views";
+
+const ITEMS: { view: View; icon: ComponentType<{ className?: string }> }[] = [
+  { view: "services", icon: SlidersHorizontal },
+  { view: "tasks", icon: CalendarClock },
+  { view: "privacy", icon: ShieldCheck },
+  { view: "apps", icon: Package },
+  { view: "backups", icon: Archive },
+];
+
+interface SidebarProps {
+  view: View;
+  onNavigate: (view: View) => void;
+  counts: Record<View, number>;
+}
+
+export function Sidebar({ view, onNavigate, counts }: SidebarProps) {
+  return (
+    <aside className="flex w-[228px] shrink-0 flex-col border-r border-line bg-rail">
+      <div className="flex h-16 items-center gap-2.5 px-4">
+        <LogoMark />
+        <div className="min-w-0">
+          <div className="text-[15px] font-semibold leading-none tracking-tight">Debloat</div>
+          <div className="mt-1 text-[11px] leading-none text-dim">Ajustes de Windows</div>
+        </div>
+      </div>
+
+      <nav aria-label="Secciones" className="flex-1 px-2 py-3">
+        <ul className="space-y-0.5">
+          {ITEMS.map(({ view: item, icon: Icon }) => {
+            const active = item === view;
+            const count = counts[item];
+            return (
+              <li key={item}>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(item)}
+                  aria-current={active ? "page" : undefined}
+                  className={`relative flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-[13px] transition-colors duration-150 ${
+                    active ? "text-ink" : "text-muted hover:bg-raised/60 hover:text-ink"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="sidebar-active"
+                      className="absolute inset-0 rounded-md border border-brass/25 bg-brass/[0.08]"
+                      transition={{ duration: 0.22, ease: EASE }}
+                    />
+                  )}
+                  <Icon className={`relative z-10 size-4 ${active ? "text-brass" : ""}`} />
+                  <span className="relative z-10 flex-1 text-left">
+                    {SECTION_META[item].nav}
+                  </span>
+                  {count > 0 && (
+                    <span className="relative z-10 flex h-4 min-w-5 items-center justify-center">
+                      <AnimatePresence mode="popLayout" initial={false}>
+                        <motion.span
+                          key={count}
+                          initial={{ opacity: 0, y: 3 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -3 }}
+                          transition={{ duration: 0.14, ease: EASE }}
+                          className="rounded-[4px] bg-brass/12 px-1.5 font-mono text-[11px] leading-4 text-brass tabular-nums"
+                        >
+                          {count}
+                        </motion.span>
+                      </AnimatePresence>
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      <div className="flex items-center gap-2 border-t border-line px-4 py-3 text-[11px] text-dim">
+        <Lock className="size-3.5 shrink-0" />
+        Permisos de administrador
+      </div>
+    </aside>
+  );
+}
+
+function LogoMark() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="0.75" y="0.75" width="22.5" height="22.5" rx="6.25" stroke="#39454d" strokeWidth="1.5" />
+      <path d="M7 8.5h10M7 12h7" stroke="#e8e6e0" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M7 15.5h4" stroke="#d5a65f" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}

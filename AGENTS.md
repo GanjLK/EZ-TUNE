@@ -1,27 +1,69 @@
 # debloat-rs
 
-App de escritorio (Rust + egui) para gestionar el debloat de Windows: servicios, tareas programadas, políticas de privacidad, apps Appx y respaldos. Corre elevada como administrador.
+App de escritorio para gestionar el debloat de Windows: servicios, tareas programadas, políticas de privacidad, apps Appx y respaldos. Corre elevada como administrador. Tauri 2: backend Rust en `src-tauri/`, interfaz React en `src/`.
 
-## Módulos
+## Backend (`src-tauri/src/`)
 
 - `catalog.rs`: datos (servicios, tareas, claves). Sin lógica.
-- `system.rs`: todo lo que toca Windows (registro, `sc.exe`, `schtasks`, PowerShell). Usa `system::powershell` para cualquier comando de PowerShell; ya oculta la consola y fuerza UTF-8.
+- `system.rs`: todo lo que toca Windows (registro, `sc.exe`, `schtasks`, PowerShell). Cualquier comando de PowerShell pasa por `system::powershell`.
 - `plan.rs`: arma la lista de cambios a partir del estado actual. Tiene pruebas.
 - `backup.rs`: respaldos JSON en `%LOCALAPPDATA%\debloat-rs\respaldos`.
-- `app.rs`: interfaz. El trabajo lento va en un hilo y vuelve por un `mpsc::Receiver` que se revisa en cada frame.
-- `appx.rs`: pestaña de apps preinstaladas.
+- `appx.rs`: listar y quitar apps Appx (sin interfaz).
+- `commands.rs`: los comandos Tauri del contrato de abajo. Solo adaptan tipos; la lógica vive en los módulos anteriores.
+- `main.rs`: si no es admin, se relanza con UAC (`system::relaunch_as_admin`) antes de arrancar Tauri.
+
+## Contrato de comandos (fijo)
+
+Nombres en snake_case en Rust; en el frontend, `invoke("<nombre>", { ...args en camelCase })`. Los errores vuelven como `string` (rechazo de la promesa). Todos los comandos que tocan el sistema son `async` y corren el trabajo con `tauri::async_runtime::spawn_blocking`.
+
+```ts
+type Group = "services" | "tasks" | "privacy";
+type Risk = "safe" | "aggressive";
+
+interface Change {
+  id: string;          // único y estable: `${group}:${label}`
+  group: Group;
+  label: string;
+  risk: Risk;
+  before: string;      // texto ya legible, ej. "Automático"
+  after: string;
+  pending: boolean;    // before != after
+  selected: boolean;   // preselección sugerida (seguro y pendiente)
+}
+
+interface ItemResult { id: string; ok: boolean; message: string }
+
+interface ApplyReport { results: ItemResult[]; log: string[] }
+
+interface BackupInfo { path: string; name: string; count: number | null; error: string | null }
+
+interface AppPackage { name: string; fullName: string; suggested: boolean }
+
+scan(maximo: boolean): Change[]
+apply(ids: string[], maximo: boolean): ApplyReport   // vuelve a leer el estado, guarda respaldo (si falla, no aplica nada), crea punto de restauración y aplica solo esos ids
+list_backups(): BackupInfo[]
+restore(path: string): string[]                       // líneas de registro
+open_backups_folder(): void
+list_apps(): AppPackage[]
+remove_apps(fullNames: string[]): ItemResult[]        // id = fullName
+```
+
+Los structs Rust usan `#[serde(rename_all = "camelCase")]`.
+
+## Frontend (`src/`)
+
+React + TypeScript + Vite + Tailwind CSS. Componentes accesibles con Radix UI, animaciones con framer-motion, iconos con lucide-react. Todas las llamadas a `invoke` viven en `src/api.ts`, tipadas con el contrato de arriba.
 
 ## Convenciones locales
 
-- Errores como `Result<_, String>` y se muestran en la interfaz; nunca `unwrap()` sobre algo del sistema.
-- Trabajo lento en un hilo con `mpsc`, como `App::spawn` en `app.rs`.
-- Todo comando externo pasa por `system.rs` (`powershell` o las funciones que ya existen ahí).
+- Rust: errores como `Result<_, String>`; nunca `unwrap()` sobre algo que venga del sistema.
 - Textos de interfaz y comentarios en español.
+- Respetar `prefers-reduced-motion` en las animaciones.
 
 ## Skills
 
-`ponytail` + `antislop-code` siempre; `antislop-ui` en cambios de interfaz; `diagnosing-bugs` para fallos.
+`ponytail` + `antislop-code` siempre; `tauri-v2` para backend y configuración; `frontend-design`, `antislop-ui`, `animate` y `web-design-guidelines` para la interfaz; `diagnosing-bugs` para fallos.
 
 ## Compilar
 
-Toolchain `stable-x86_64-pc-windows-msvc`. Verificar con `cargo test` y `cargo clippy --tests`. Ejecutable: `cargo build --release` → `target/release/debloat.exe`.
+Toolchain `stable-x86_64-pc-windows-msvc`. Backend: `cargo test` y `cargo clippy --tests` dentro de `src-tauri/`. App: `npm install`, `npm run build` y `npx tauri build --no-bundle` → `src-tauri/target/release/debloat.exe`.

@@ -44,7 +44,7 @@ impl App {
             tab: Tab::Services,
             snapshot: None,
             changes: Vec::new(),
-            maximo: false,
+            maximo: true,
             filter: String::new(),
             log: Vec::new(),
             busy: None,

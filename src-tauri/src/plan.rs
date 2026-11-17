@@ -16,7 +16,7 @@ pub struct Snapshot {
 
 impl Snapshot {
     pub fn capture() -> Result<Self, String> {
-        let names = catalog::SERVICES.iter().map(|s| s.0).chain([catalog::SYSMAIN]);
+        let names = catalog::SERVICES.iter().map(|s| s.name).chain([catalog::SYSMAIN.name]);
         Ok(Self {
             services: names
                 .filter_map(|n| Some((n.to_string(), system::service_start(n)?)))
@@ -24,7 +24,7 @@ impl Snapshot {
             tasks: system::task_states()?,
             policies: catalog::POLICIES
                 .iter()
-                .map(|(hive, path, name, _)| system::read_policy(*hive, path, name))
+                .map(|p| system::read_policy(p.hive, p.path, p.name))
                 .collect(),
             svchost: system::read_reg(Hive::Hklm, catalog::SVCHOST_KEY, catalog::SVCHOST_VALUE),
             ram_kb: system::installed_ram_kb(),
@@ -44,6 +44,8 @@ pub enum Group {
 pub struct Change {
     pub group: Group,
     pub label: String,
+    pub title: String,
+    pub description: &'static str,
     pub risk: Risk,
     pub before: Setting,
     pub after: Setting,
@@ -59,30 +61,38 @@ impl Change {
 /// Lo que no existe en este equipo (servicio o tarea) no aparece en el plan.
 pub fn build(snap: &Snapshot, maximo: bool) -> Vec<Change> {
     let mut out = Vec::new();
-    let mut push = |group, label: String, risk, before: Setting, after: Setting| {
+    let mut push = |group, label: String, title: &str, description: &'static str, risk, before: Setting, after: Setting| {
         let selected = risk == Risk::Safe && before != after;
-        out.push(Change { group, label, risk, before, after, selected });
+        out.push(Change { group, label, title: title.into(), description, risk, before, after, selected });
     };
 
-    let sysmain = (!snap.has_hdd).then_some((catalog::SYSMAIN, DISABLED, Risk::Safe));
-    for &(name, target, risk) in catalog::SERVICES.iter().chain(sysmain.iter()) {
-        let Some(&current) = snap.services.get(name) else { continue };
-        let target = if maximo && target == MANUAL && !catalog::KEEP_MANUAL.contains(&name) {
+    let sysmain = (!snap.has_hdd).then_some(&catalog::SYSMAIN);
+    for s in catalog::SERVICES.iter().chain(sysmain) {
+        let Some(&current) = snap.services.get(s.name) else { continue };
+        let target = if maximo && s.target == MANUAL && !catalog::KEEP_MANUAL.contains(&s.name) {
             DISABLED
         } else {
-            target
+            s.target
         };
         // Solo se restringe: si ya está más deshabilitado que el objetivo, se deja como está.
         let target = target.max(current);
-        let svc = |start| Setting::Service { name: name.into(), start };
-        push(Group::Services, name.into(), risk, svc(current), svc(target));
+        let svc = |start| Setting::Service { name: s.name.into(), start };
+        push(
+            Group::Services,
+            s.name.into(),
+            s.title_for(target),
+            s.description,
+            s.risk,
+            svc(current),
+            svc(target),
+        );
     }
 
-    for &path in catalog::TASKS {
-        let Some(&enabled) = snap.tasks.get(path) else { continue };
-        let task = |enabled| Setting::Task { path: path.into(), enabled };
-        let label = path.rsplit('\\').next().unwrap_or(path).to_string();
-        push(Group::Tasks, label, Risk::Safe, task(enabled), task(false));
+    for t in catalog::TASKS {
+        let Some(&enabled) = snap.tasks.get(t.path) else { continue };
+        let task = |enabled| Setting::Task { path: t.path.into(), enabled };
+        let label = t.path.rsplit('\\').next().unwrap_or(t.path).to_string();
+        push(Group::Tasks, label, t.title, t.description, Risk::Safe, task(enabled), task(false));
     }
 
     let reg = |hive, path: &str, name: &str, value| Setting::Reg {
@@ -91,15 +101,25 @@ pub fn build(snap: &Snapshot, maximo: bool) -> Vec<Change> {
         name: name.into(),
         value,
     };
-    for (&(hive, path, name, target), &current) in catalog::POLICIES.iter().zip(&snap.policies) {
+    for (p, &current) in catalog::POLICIES.iter().zip(&snap.policies) {
         let Some(current) = current else { continue };
-        let label = format!(r"{}\{path}\{name}", hive.label());
-        push(Group::Privacy, label, Risk::Safe, reg(hive, path, name, current), reg(hive, path, name, Some(target)));
+        let label = format!(r"{}\{}\{}", p.hive.label(), p.path, p.name);
+        push(
+            Group::Privacy,
+            label,
+            p.title,
+            p.description,
+            Risk::Safe,
+            reg(p.hive, p.path, p.name, current),
+            reg(p.hive, p.path, p.name, Some(p.value)),
+        );
     }
     let (key, value) = (catalog::SVCHOST_KEY, catalog::SVCHOST_VALUE);
     push(
         Group::Privacy,
         value.into(),
+        catalog::SVCHOST_TITLE,
+        catalog::SVCHOST_DESCRIPTION,
         Risk::Safe,
         reg(Hive::Hklm, key, value, snap.svchost),
         reg(Hive::Hklm, key, value, Some(snap.ram_kb)),
@@ -165,11 +185,26 @@ mod tests {
 
     #[test]
     fn policy_with_other_type_is_skipped() {
-        let (hive, path, name, _) = catalog::POLICIES[0];
-        let label = format!(r"{}\{path}\{name}", hive.label());
+        let p = &catalog::POLICIES[0];
+        let label = format!(r"{}\{}\{}", p.hive.label(), p.path, p.name);
         let mut s = snap(&[], false);
         assert!(build(&s, false).iter().any(|c| c.label == label));
         s.policies[0] = None;
         assert!(!build(&s, false).iter().any(|c| c.label == label));
+    }
+
+    #[test]
+    fn service_title_follows_the_real_target() {
+        let title = |start: u32, maximo: bool| {
+            build(&snap(&[("WerSvc", start)], false), maximo)
+                .into_iter()
+                .find(|c| c.label == "WerSvc")
+                .map(|c| c.title)
+                .unwrap()
+        };
+        assert!(title(2, false).starts_with("Poner en manual"));
+        assert!(title(2, true).starts_with("Desactivar"));
+        // Ya deshabilitado y objetivo manual: manda el estado real, no el del catálogo.
+        assert!(title(DISABLED, false).starts_with("Desactivar"));
     }
 }

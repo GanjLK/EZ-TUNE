@@ -11,135 +11,245 @@ pub const DISABLED: u32 = 4;
 
 use Risk::{Aggressive as A, Safe as S};
 
-pub const SERVICES: &[(&str, u32, Risk)] = &[
-    ("DiagTrack", DISABLED, S),
-    ("WerSvc", MANUAL, S),
-    ("PcaSvc", MANUAL, S),
-    ("CDPSvc", MANUAL, S),
-    ("CDPUserSvc", MANUAL, S),
-    ("lfsvc", DISABLED, S),
-    ("MapsBroker", MANUAL, S),
-    ("SensrSvc", MANUAL, S),
-    ("SensorDataService", MANUAL, S),
-    ("Fax", DISABLED, S),
-    ("WMPNetworkSvc", DISABLED, S),
-    ("RetailDemo", MANUAL, S),
-    ("wisvc", MANUAL, S),
-    ("PhoneSvc", MANUAL, S),
-    ("WalletService", MANUAL, S),
-    ("SEMgrSvc", MANUAL, S),
-    ("SmsRouter", MANUAL, S),
-    ("WpcMonSvc", MANUAL, S),
-    ("svsvc", MANUAL, S),
-    ("MixedRealityOpenXRSvc", MANUAL, S),
-    ("TapiSrv", MANUAL, S),
-    ("CscService", DISABLED, S),
-    ("WSAIFabricSvc", DISABLED, S),
-    ("StorSvc", MANUAL, S),
-    ("XblAuthManager", MANUAL, S),
-    ("XblGameSave", MANUAL, S),
-    ("XboxNetApiSvc", MANUAL, S),
-    ("RasAuto", MANUAL, S),
-    ("TrkWks", DISABLED, S),
-    ("wercplsupport", DISABLED, S),
-    ("UCPD", DISABLED, S),
-    ("GpuEnergyDrv", DISABLED, S),
-    ("Telemetry", DISABLED, S),
-    ("dmwappushservice", DISABLED, S),
-    ("AJRouter", DISABLED, S),
-    ("ALG", DISABLED, S),
-    ("RemoteAccess", DISABLED, S),
-    ("MSiSCSI", DISABLED, S),
-    ("SharedRealitySvc", DISABLED, S),
-    ("spectrum", DISABLED, S),
-    ("MessagingService", DISABLED, S),
-    ("NcaSvc", DISABLED, S),
-    ("PNRPsvc", DISABLED, S),
-    ("PNRPAutoReg", DISABLED, S),
-    ("lltdsvc", DISABLED, S),
-    ("QWAVE", DISABLED, S),
-    ("SNMPTRAP", DISABLED, S),
-    ("TieringEngineService", DISABLED, S),
-    ("UevAgentService", DISABLED, S),
-    ("WarpJITService", DISABLED, S),
-    ("WiaRpc", DISABLED, S),
-    ("WFDSConMgrSvc", DISABLED, S),
-    ("WPDBusEnum", DISABLED, S),
-    ("workfolderssvc", DISABLED, S),
-    ("SDRSVC", DISABLED, S),
-    ("uhssvc", DISABLED, S),
-    ("WinRM", DISABLED, S),
-    ("RemoteRegistry", DISABLED, S),
-    ("WebClient", DISABLED, S),
-    ("SharedAccess", DISABLED, A),
-    ("icssvc", MANUAL, A),
-    ("RasMan", MANUAL, A),
-    ("TermService", MANUAL, A),
-    ("SessionEnv", MANUAL, A),
-    ("UmRdpService", MANUAL, A),
-    ("WbioSrvc", MANUAL, A),
-    ("TabletInputService", DISABLED, A),
-    ("SCardSvr", MANUAL, A),
-    ("ScDeviceEnum", MANUAL, A),
-    ("SCPolicySvc", MANUAL, A),
-    ("Spooler", MANUAL, A),
-    ("WSearch", MANUAL, A),
-    ("OneSyncSvc", DISABLED, A),
-    ("diagnosticshub.standardcollector.service", DISABLED, A),
-    ("NetBT", DISABLED, A),
+pub struct Service {
+    pub name: &'static str,
+    pub target: u32,
+    pub risk: Risk,
+    pub title: &'static str,
+    /// Título alternativo cuando el objetivo real es Deshabilitado (modo máximo).
+    pub title_max: Option<&'static str>,
+    pub description: &'static str,
+}
+
+impl Service {
+    pub fn title_for(&self, after: u32) -> &'static str {
+        match self.title_max {
+            Some(title) if after == DISABLED => title,
+            _ => self.title,
+        }
+    }
+}
+
+const fn svc(
+    name: &'static str,
+    target: u32,
+    risk: Risk,
+    title: &'static str,
+    title_max: Option<&'static str>,
+    description: &'static str,
+) -> Service {
+    Service { name, target, risk, title, title_max, description }
+}
+
+pub const SERVICES: &[Service] = &[
+    svc("DiagTrack", DISABLED, S, "Desactivar la telemetría de Windows", None, "Deja de enviar datos de uso y diagnóstico a Microsoft."),
+    svc("WerSvc", MANUAL, S, "Poner en manual los informes de errores de Windows", Some("Desactivar los informes de errores de Windows"), "Envía a Microsoft los fallos de las aplicaciones. En manual solo arranca cuando ocurre uno."),
+    svc("PcaSvc", MANUAL, S, "Poner en manual el Asistente de compatibilidad de programas", Some("Desactivar el Asistente de compatibilidad de programas"), "Solo se inicia cuando hace falta. Deja de avisar y de aplicar arreglos a programas antiguos."),
+    svc("CDPSvc", MANUAL, S, "Poner en manual la plataforma de dispositivos conectados", None, "Solo se inicia cuando hace falta. Compartir cerca y las conexiones entre dispositivos pueden fallar."),
+    svc("CDPUserSvc", MANUAL, S, "Poner en manual la plataforma de dispositivos conectados del usuario", None, "Solo se inicia cuando hace falta. Afecta a Compartir cerca y a la continuidad entre dispositivos."),
+    svc("lfsvc", DISABLED, S, "Desactivar la ubicación de Windows", None, "Las aplicaciones dejan de poder obtener tu posición."),
+    svc("MapsBroker", MANUAL, S, "Poner en manual el administrador de mapas", Some("Desactivar el administrador de mapas descargados"), "Solo se inicia al abrir la app Mapas. Los mapas sin conexión dejan de actualizarse."),
+    svc("SensrSvc", MANUAL, S, "Poner en manual el servicio de sensores", Some("Desactivar el servicio de sensores"), "Solo se inicia cuando hace falta. La rotación automática y el brillo por luz ambiental pueden fallar."),
+    svc("SensorDataService", MANUAL, S, "Poner en manual el servicio de datos de sensores", Some("Desactivar el servicio de datos de sensores"), "Solo se inicia cuando hace falta. Las apps que leen los sensores del equipo pueden fallar."),
+    svc("Fax", DISABLED, S, "Desactivar el servicio de fax", None, "Ya no podrás enviar ni recibir faxes."),
+    svc("WMPNetworkSvc", DISABLED, S, "Desactivar el uso compartido multimedia de Media Player", None, "Otros equipos de la red dejan de ver y reproducir tu música y tus vídeos."),
+    svc("RetailDemo", MANUAL, S, "Poner en manual el servicio de demostración de tienda", Some("Desactivar el servicio de demostración de tienda"), "Solo se usa en equipos de exposición. En un equipo normal no pierdes nada."),
+    svc("wisvc", MANUAL, S, "Poner en manual el servicio del Programa Windows Insider", Some("Desactivar el servicio del Programa Windows Insider"), "Solo se inicia si usas el programa Insider. No podrás cambiar de canal sin volver a activarlo."),
+    svc("PhoneSvc", MANUAL, S, "Poner en manual el servicio de teléfono", Some("Desactivar el servicio de teléfono"), "Solo se inicia cuando hace falta. La integración de llamadas con el móvil puede dejar de funcionar."),
+    svc("WalletService", MANUAL, S, "Poner en manual el servicio de cartera", Some("Desactivar el servicio de cartera"), "Solo se inicia cuando hace falta. La app Cartera y los pagos guardados dejan de estar disponibles."),
+    svc("SEMgrSvc", MANUAL, S, "Poner en manual el servicio de pagos y NFC", Some("Desactivar el servicio de pagos y NFC"), "Solo se inicia cuando hace falta. Los pagos con el móvil por NFC dejan de funcionar."),
+    svc("SmsRouter", MANUAL, S, "Poner en manual el enrutador de SMS", Some("Desactivar el enrutador de SMS"), "Solo se inicia cuando hace falta. Los equipos con módem móvil dejan de enviar y recibir SMS."),
+    svc("WpcMonSvc", MANUAL, S, "Poner en manual el control parental", Some("Desactivar el control parental"), "Solo se inicia cuando hace falta. Los límites de tiempo y de uso dejan de aplicarse."),
+    svc("svsvc", MANUAL, S, "Poner en manual el verificador de sectores dañados", Some("Desactivar el verificador de sectores dañados"), "Solo se inicia cuando hace falta. Windows revisa menos los sectores defectuosos del disco."),
+    svc("MixedRealityOpenXRSvc", MANUAL, S, "Poner en manual el servicio de realidad mixta", Some("Desactivar el servicio de realidad mixta"), "Solo se inicia si usas un casco de realidad mixta. Esas aplicaciones dejan de funcionar."),
+    svc("TapiSrv", MANUAL, S, "Poner en manual el servicio de telefonía", Some("Desactivar el servicio de telefonía"), "Solo se inicia cuando hace falta. Las apps que usan el módem o la telefonía dejan de funcionar."),
+    svc("CscService", DISABLED, S, "Desactivar los archivos sin conexión", None, "Las carpetas de red dejan de guardarse para usarlas sin conexión."),
+    svc("WSAIFabricSvc", DISABLED, S, "Desactivar el servicio de IA de Windows", None, "Se apagan las funciones de IA locales, como Recall o la búsqueda semántica."),
+    svc("StorSvc", MANUAL, S, "Poner en manual el servicio de almacenamiento", None, "Solo se inicia cuando hace falta. La Tienda y la gestión de discos de Configuración lo usan."),
+    svc("XblAuthManager", MANUAL, S, "Poner en manual la autenticación de Xbox Live", Some("Desactivar la autenticación de Xbox Live"), "Solo se inicia cuando hace falta. Las apps y juegos con cuenta de Xbox no podrán iniciar sesión."),
+    svc("XblGameSave", MANUAL, S, "Poner en manual el guardado en la nube de Xbox", Some("Desactivar el guardado en la nube de Xbox"), "Solo se inicia cuando hace falta. Las partidas dejan de sincronizarse entre equipos."),
+    svc("XboxNetApiSvc", MANUAL, S, "Poner en manual la red de Xbox Live", Some("Desactivar la red de Xbox Live"), "Solo se inicia cuando hace falta. El multijugador y las funciones en línea de Xbox dejan de funcionar."),
+    svc("RasAuto", MANUAL, S, "Poner en manual la conexión automática de acceso remoto", Some("Desactivar la conexión automática de acceso remoto"), "Solo se inicia cuando hace falta. Windows deja de abrir solo las conexiones telefónicas y VPN."),
+    svc("TrkWks", DISABLED, S, "Desactivar el seguimiento de vínculos distribuidos", None, "Los accesos directos a archivos movidos en la red dejan de actualizarse solos."),
+    svc("wercplsupport", DISABLED, S, "Desactivar los informes de problemas del Panel de control", None, "El visor de informes de errores del Panel de control deja de funcionar."),
+    svc("UCPD", DISABLED, S, "Desactivar la protección de la elección del usuario", None, "Windows deja de impedir que otros programas cambien tus apps predeterminadas."),
+    svc("GpuEnergyDrv", DISABLED, S, "Desactivar el control de energía de la tarjeta gráfica", None, "Windows deja de ajustar el consumo de la GPU según la carga."),
+    svc("Telemetry", DISABLED, S, "Desactivar el servicio de telemetría del sistema", None, "Deja de recopilar datos de uso del sistema para Microsoft."),
+    svc("dmwappushservice", DISABLED, S, "Desactivar los mensajes push de administración", None, "El equipo deja de recibir avisos de gestión móvil de la empresa."),
+    svc("AJRouter", DISABLED, S, "Desactivar el enrutador AllJoyn", None, "Las apps de dispositivos del hogar (AllJoyn) dejan de comunicarse en la red local."),
+    svc("ALG", DISABLED, S, "Desactivar la puerta de enlace de nivel de aplicación", None, "Los programas que redirigen puertos con NAT (juegos, VoIP) pueden dejar de recibir conexiones."),
+    svc("RemoteAccess", DISABLED, S, "Desactivar el enrutamiento y acceso remoto", None, "El equipo deja de actuar como servidor VPN o enrutador para la red."),
+    svc("MSiSCSI", DISABLED, S, "Desactivar el iniciador iSCSI", None, "Los discos y volúmenes iSCSI dejan de conectarse."),
+    svc("SharedRealitySvc", DISABLED, S, "Desactivar el servicio de datos espaciales", None, "Las apps de realidad mixta pierden el mapa del entorno que las rodea."),
+    svc("spectrum", DISABLED, S, "Desactivar el servicio de percepción de Windows", None, "Las apps dejan de usar la cámara para efectos como desenfocar el fondo."),
+    svc("MessagingService", DISABLED, S, "Desactivar el servicio de mensajería", None, "Las apps de mensajes de Windows dejan de enviar y recibir textos."),
+    svc("NcaSvc", DISABLED, S, "Desactivar el asistente de conectividad de red", None, "Windows deja de diagnosticar los problemas de conexión de las apps."),
+    svc("PNRPsvc", DISABLED, S, "Desactivar el protocolo de nombres entre pares", None, "Las apps que se encuentran por P2P en la red dejan de funcionar."),
+    svc("PNRPAutoReg", DISABLED, S, "Desactivar la publicación del nombre por PNRP", None, "El equipo deja de anunciar su nombre por PNRP en la red."),
+    svc("lltdsvc", DISABLED, S, "Desactivar el mapa de topología de red", None, "El equipo deja de aparecer en el mapa de red del Explorador."),
+    svc("QWAVE", DISABLED, S, "Desactivar la calidad de audio y vídeo en red", None, "El streaming de audio y vídeo por red puede sufrir más cortes."),
+    svc("SNMPTRAP", DISABLED, S, "Desactivar las notificaciones SNMP", None, "El equipo deja de enviar avisos a los sistemas de monitorización SNMP."),
+    svc("TieringEngineService", DISABLED, S, "Desactivar la gestión de niveles de almacenamiento", None, "Los volúmenes que combinan SSD y HDD dejan de mover datos entre niveles."),
+    svc("UevAgentService", DISABLED, S, "Desactivar la virtualización de la experiencia de usuario", None, "Las empresas dejan de sincronizar ajustes de usuario entre equipos (UE-V)."),
+    svc("WarpJITService", DISABLED, S, "Desactivar la compilación JIT de WARP", None, "La renderización por software de DirectX compila más lento y algunos gráficos pueden fallar."),
+    svc("WiaRpc", DISABLED, S, "Desactivar la captura de imágenes de escáneres", None, "Las apps dejan de iniciar capturas desde escáneres y cámaras."),
+    svc("WFDSConMgrSvc", DISABLED, S, "Desactivar la conexión Wi-Fi Direct", None, "Las apps dejan de conectar con impresoras y pantallas por Wi-Fi Direct."),
+    svc("WPDBusEnum", DISABLED, S, "Desactivar la detección de dispositivos portátiles", None, "Los teléfonos y reproductores conectados por USB dejan de aparecer en el Explorador."),
+    svc("workfolderssvc", DISABLED, S, "Desactivar Carpetas de trabajo", None, "Deja de sincronizar las carpetas de trabajo de la empresa."),
+    svc("SDRSVC", DISABLED, S, "Desactivar la copia de seguridad de Windows", None, "La copia de seguridad y la restauración integradas dejan de funcionar."),
+    svc("uhssvc", DISABLED, S, "Desactivar el estado de Windows Update", None, "Windows deja de comprobar y reparar el estado de las actualizaciones."),
+    svc("WinRM", DISABLED, S, "Desactivar la administración remota de Windows", None, "Otros equipos dejan de poder administrar este por WinRM o PowerShell remoto."),
+    svc("RemoteRegistry", DISABLED, S, "Desactivar el registro remoto", None, "Otros equipos dejan de poder leer o cambiar el registro de este por red."),
+    svc("WebClient", DISABLED, S, "Desactivar el cliente WebDAV", None, "Windows deja de abrir carpetas y archivos compartidos por web."),
+    svc("SharedAccess", DISABLED, A, "Desactivar el uso compartido de conexión a internet", None, "El equipo deja de compartir su conexión y de crear puntos de acceso."),
+    svc("icssvc", MANUAL, A, "Poner en manual el punto de acceso móvil", Some("Desactivar el punto de acceso móvil"), "Solo se inicia al compartir internet. Sin el servicio, el punto de acceso móvil no funciona."),
+    svc("RasMan", MANUAL, A, "Poner en manual la administración de conexiones remotas", None, "Solo se inicia cuando hace falta. Las conexiones VPN y telefónicas se crean al usarlas."),
+    svc("TermService", MANUAL, A, "Poner en manual el escritorio remoto", Some("Desactivar el escritorio remoto"), "Solo se inicia cuando se usa. El escritorio remoto puede no aceptar conexiones hasta activarlo."),
+    svc("SessionEnv", MANUAL, A, "Poner en manual la configuración del escritorio remoto", Some("Desactivar la configuración del escritorio remoto"), "Solo se inicia cuando hace falta. Las sesiones remotas pueden quedarse sin configuración."),
+    svc("UmRdpService", MANUAL, A, "Poner en manual la redirección de puertos del escritorio remoto", Some("Desactivar la redirección de puertos del escritorio remoto"), "Solo se inicia cuando hace falta. En escritorio remoto dejan de redirigirse discos e impresoras."),
+    svc("WbioSrvc", MANUAL, A, "Poner en manual el servicio biométrico", Some("Desactivar el servicio biométrico"), "Solo se inicia cuando hace falta. El inicio de sesión con huella o cara puede fallar."),
+    svc("TabletInputService", DISABLED, A, "Desactivar el teclado táctil y la escritura a mano", None, "Ya no aparecerá el teclado en pantalla ni el panel de escritura a mano."),
+    svc("SCardSvr", MANUAL, A, "Poner en manual el servicio de tarjetas inteligentes", Some("Desactivar el servicio de tarjetas inteligentes"), "Solo se inicia cuando hace falta. El inicio de sesión con tarjeta inteligente puede fallar."),
+    svc("ScDeviceEnum", MANUAL, A, "Poner en manual la detección de lectores de tarjetas", Some("Desactivar la detección de lectores de tarjetas"), "Solo se inicia cuando hace falta. El lector de tarjetas puede no detectarse a tiempo."),
+    svc("SCPolicySvc", MANUAL, A, "Poner en manual la política al quitar la tarjeta inteligente", Some("Desactivar la política al quitar la tarjeta inteligente"), "Solo se inicia cuando hace falta. La sesión ya no se bloquea al quitar la tarjeta."),
+    svc("Spooler", MANUAL, A, "Poner en manual la cola de impresión", Some("Desactivar la cola de impresión"), "Solo se inicia al imprimir. Las impresoras pueden no responder hasta que arranque."),
+    svc("WSearch", MANUAL, A, "Poner en manual la búsqueda de Windows", None, "Solo se inicia cuando hace falta. Buscar archivos en el Explorador y el menú Inicio se vuelve lento o falla."),
+    svc("OneSyncSvc", DISABLED, A, "Desactivar la sincronización de correo, contactos y calendario", None, "Las apps de correo y calendario dejan de sincronizar tus cuentas."),
+    svc("diagnosticshub.standardcollector.service", DISABLED, A, "Desactivar el recolector de diagnóstico de Visual Studio", None, "Las herramientas de diagnóstico de Visual Studio dejan de recopilar datos."),
+    svc("NetBT", DISABLED, A, "Desactivar NetBIOS sobre TCP/IP", None, "Los equipos antiguos de la red dejan de encontrar este por su nombre."),
 ];
 
 /// En modo máximo siguen en Manual: deshabilitarlos rompe la tienda, VPN, Continuidad o la búsqueda.
 pub const KEEP_MANUAL: &[&str] = &["StorSvc", "RasMan", "CDPSvc", "CDPUserSvc", "WSearch"];
 
 /// Prefetch ayuda en discos mecánicos; solo se deshabilita si no hay HDD.
-pub const SYSMAIN: &str = "SysMain";
+pub const SYSMAIN: Service = svc(
+    "SysMain",
+    DISABLED,
+    S,
+    "Desactivar la precarga de aplicaciones",
+    None,
+    "Deja de adelantar a la memoria las apps que más usas. Solo conviene en discos SSD.",
+);
 
-pub const TASKS: &[&str] = &[
-    r"\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser",
-    r"\Microsoft\Windows\Application Experience\ProgramDataUpdater",
-    r"\Microsoft\Windows\Application Experience\StartupAppTask",
-    r"\Microsoft\Windows\Application Experience\PcaPatchDbTask",
-    r"\Microsoft\Windows\Autochk\Proxy",
-    r"\Microsoft\Windows\Customer Experience Improvement Program\Consolidator",
-    r"\Microsoft\Windows\Customer Experience Improvement Program\UsbCeip",
-    r"\Microsoft\Windows\Customer Experience Improvement Program\KernelCeipTask",
-    r"\Microsoft\Windows\DiskDiagnostic\Microsoft-Windows-DiskDiagnosticDataCollector",
-    r"\Microsoft\Windows\Feedback\Siuf\DmClient",
-    r"\Microsoft\Windows\Feedback\Siuf\DmClientOnScenarioDownload",
-    r"\Microsoft\Windows\Windows Error Reporting\QueueReporting",
-    r"\Microsoft\Windows\Power Efficiency Diagnostics\AnalyzeSystem",
-    r"\Microsoft\Windows\Shell\FamilySafetyMonitor",
-    r"\Microsoft\Windows\Shell\FamilySafetyRefreshTask",
-    r"\Microsoft\Windows\ApplicationData\DsSvcCleanup",
-    r"\Microsoft\Windows\Device Information\Device",
-    r"\Microsoft\Windows\Device Information\Device User",
-    r"\Microsoft\Windows\RetailDemo\CleanupOfflineContent",
-    r"\Microsoft\Windows\CloudExperienceHost\CreateObjectTask",
-    r"\Microsoft\Windows\Windows Media Sharing\UpdateLibrary",
-    r"\Microsoft\Windows\Maintenance\WinSAT",
+pub struct Task {
+    pub path: &'static str,
+    pub title: &'static str,
+    pub description: &'static str,
+}
+
+const fn task(path: &'static str, title: &'static str, description: &'static str) -> Task {
+    Task { path, title, description }
+}
+
+pub const TASKS: &[Task] = &[
+    task(r"\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser", "Detener la revisión de compatibilidad de programas", "Deja de enviar a Microsoft la lista de programas que usas."),
+    task(r"\Microsoft\Windows\Application Experience\ProgramDataUpdater", "Detener la actualización de datos de compatibilidad", "Corta otro envío de datos de programas para el programa de compatibilidad."),
+    task(r"\Microsoft\Windows\Application Experience\StartupAppTask", "Detener la revisión de programas de inicio", "Deja de recopilar qué programas arrancan con Windows para Microsoft."),
+    task(r"\Microsoft\Windows\Application Experience\PcaPatchDbTask", "Detener la actualización de la base de compatibilidad", "El Asistente de compatibilidad deja de recibir la lista de parches."),
+    task(r"\Microsoft\Windows\Autochk\Proxy", "Detener la tarea auxiliar de Autochk", "Apaga una tarea de apoyo al arranque. La comprobación de discos sigue disponible cuando Windows la pide."),
+    task(r"\Microsoft\Windows\Customer Experience Improvement Program\Consolidator", "Detener el programa de mejora de la experiencia", "Deja de enviar a Microsoft estadísticas de uso del sistema."),
+    task(r"\Microsoft\Windows\Customer Experience Improvement Program\UsbCeip", "Detener el envío de datos de dispositivos USB", "Deja de enviar a Microsoft información de los dispositivos USB conectados."),
+    task(r"\Microsoft\Windows\Customer Experience Improvement Program\KernelCeipTask", "Detener el envío de datos del kernel", "Deja de enviar a Microsoft estadísticas de uso del núcleo del sistema."),
+    task(r"\Microsoft\Windows\DiskDiagnostic\Microsoft-Windows-DiskDiagnosticDataCollector", "Detener la recogida de diagnóstico de discos", "Deja de enviar a Microsoft datos de salud de los discos."),
+    task(r"\Microsoft\Windows\Feedback\Siuf\DmClient", "Detener el cliente de comentarios de Windows", "Deja de recopilar opiniones y datos de uso para Microsoft."),
+    task(r"\Microsoft\Windows\Feedback\Siuf\DmClientOnScenarioDownload", "Detener los comentarios al descargar contenido", "Deja de preparar encuestas de comentarios al descargar contenido nuevo."),
+    task(r"\Microsoft\Windows\Windows Error Reporting\QueueReporting", "Detener la cola de informes de errores", "Deja de enviar a Microsoft los informes de errores de las aplicaciones."),
+    task(r"\Microsoft\Windows\Power Efficiency Diagnostics\AnalyzeSystem", "Detener el análisis de eficiencia energética", "Deja de recopilar datos para los informes de energía de Windows."),
+    task(r"\Microsoft\Windows\Shell\FamilySafetyMonitor", "Detener la supervisión del control parental", "Deja de revisar los ajustes de control parental de la familia."),
+    task(r"\Microsoft\Windows\Shell\FamilySafetyRefreshTask", "Detener la actualización del control parental", "Los cambios de control parental dejan de aplicarse solos en este equipo."),
+    task(r"\Microsoft\Windows\ApplicationData\DsSvcCleanup", "Detener la limpieza de datos de aplicaciones", "Deja de borrar en segundo plano los datos temporales de las apps."),
+    task(r"\Microsoft\Windows\Device Information\Device", "Detener la recogida de datos del dispositivo", "Deja de recopilar y enviar a Microsoft las características del equipo."),
+    task(r"\Microsoft\Windows\Device Information\Device User", "Detener la recogida de datos de uso del dispositivo", "Deja de enviar a Microsoft cómo usas el equipo."),
+    task(r"\Microsoft\Windows\RetailDemo\CleanupOfflineContent", "Detener la limpieza del contenido de demostración", "Apaga una tarea de los equipos de exposición. En uno normal no pierdes nada."),
+    task(r"\Microsoft\Windows\CloudExperienceHost\CreateObjectTask", "Detener la preparación de objetos de la nube", "Deja de preparar componentes de la experiencia en la nube de Windows."),
+    task(r"\Microsoft\Windows\Windows Media Sharing\UpdateLibrary", "Detener la actualización de la biblioteca compartida", "La lista de música y vídeos compartidos en la red deja de actualizarse."),
+    task(r"\Microsoft\Windows\Maintenance\WinSAT", "Detener la evaluación de rendimiento de Windows", "Deja de medir el rendimiento del equipo y de calcular su índice."),
 ];
 
+pub struct Policy {
+    pub hive: Hive,
+    pub path: &'static str,
+    pub name: &'static str,
+    pub value: u32,
+    pub title: &'static str,
+    pub description: &'static str,
+}
+
+const fn policy(
+    hive: Hive,
+    path: &'static str,
+    name: &'static str,
+    value: u32,
+    title: &'static str,
+    description: &'static str,
+) -> Policy {
+    Policy { hive, path, name, value, title, description }
+}
+
 /// HKCU apunta al usuario que eleva: si se eleva con otra cuenta admin, no toca el perfil real.
-pub const POLICIES: &[(Hive, &str, &str, u32)] = &[
-    (Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\DataCollection", "AllowTelemetry", 0),
-    (Hive::Hklm, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection", "AllowTelemetry", 0),
-    (Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\System", "PublishUserActivities", 0),
-    (Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\System", "UploadUserActivities", 0),
-    (Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\System", "EnableActivityFeed", 0),
-    (Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors", "DisableLocation", 1),
-    (Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\CloudContent", "DisableWindowsConsumerFeatures", 1),
-    (Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\OneDrive", "DisableFileSyncNGSC", 1),
-    (Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode", 0),
-    (Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Dsh", "AllowNewsAndInterests", 0),
-    (Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\WindowsAI", "DisableAIDataAnalysis", 1),
-    (Hive::Hkcu, r"Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo", "Enabled", 0),
-    (Hive::Hkcu, r"Software\Microsoft\Siuf\Rules", "NumberOfSIUFInPeriod", 0),
-    (Hive::Hkcu, r"Software\Policies\Microsoft\Windows\Explorer", "DisableSearchBoxSuggestions", 1),
-    (Hive::Hkcu, r"Software\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", 1),
-    (Hive::Hkcu, r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_IrisRecommendations", 0),
+pub const POLICIES: &[Policy] = &[
+    policy(Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\DataCollection", "AllowTelemetry", 0, "Desactivar la telemetría de Windows", "Deja de enviar datos de diagnóstico y uso a Microsoft."),
+    policy(Hive::Hklm, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection", "AllowTelemetry", 0, "Bloquear la telemetría en la segunda clave", "Repite el bloqueo de telemetría en otra clave que Windows consulta."),
+    policy(Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\System", "PublishUserActivities", 0, "Desactivar el historial de actividad", "Windows deja de registrar las apps y archivos que abres."),
+    policy(Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\System", "UploadUserActivities", 0, "Dejar de subir el historial de actividad", "El historial se queda en el equipo y no se envía a Microsoft."),
+    policy(Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\System", "EnableActivityFeed", 0, "Ocultar la línea de tiempo", "Quita el historial de actividad de la vista de tareas."),
+    policy(Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors", "DisableLocation", 1, "Desactivar la ubicación", "Las aplicaciones dejan de poder usar tu posición."),
+    policy(Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\CloudContent", "DisableWindowsConsumerFeatures", 1, "Quitar las sugerencias y apps promocionadas", "Windows deja de instalar apps y consejos de Microsoft por su cuenta."),
+    policy(Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\OneDrive", "DisableFileSyncNGSC", 1, "Desactivar la sincronización de OneDrive", "OneDrive deja de sincronizar archivos en este equipo."),
+    policy(Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode", 0, "Desactivar la entrega de actualizaciones entre equipos", "Windows descarga las actualizaciones solo de Microsoft, no de otros equipos."),
+    policy(Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Dsh", "AllowNewsAndInterests", 0, "Ocultar noticias e intereses", "Quita el panel de noticias de la barra de tareas."),
+    policy(Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\WindowsAI", "DisableAIDataAnalysis", 1, "Desactivar el análisis de datos para IA", "Windows deja de analizar tu actividad para sus funciones de IA."),
+    policy(Hive::Hkcu, r"Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo", "Enabled", 0, "Desactivar la publicidad personalizada", "Windows deja de usar tu identificador de publicidad para los anuncios."),
+    policy(Hive::Hkcu, r"Software\Microsoft\Siuf\Rules", "NumberOfSIUFInPeriod", 0, "Desactivar las encuestas de comentarios", "Windows deja de mostrar encuestas pidiendo tu opinión."),
+    policy(Hive::Hkcu, r"Software\Policies\Microsoft\Windows\Explorer", "DisableSearchBoxSuggestions", 1, "Ocultar las sugerencias de la búsqueda", "La búsqueda del menú Inicio deja de mostrar resultados de internet."),
+    policy(Hive::Hkcu, r"Software\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", 1, "Desactivar Copilot", "Quita Copilot de Windows y de la barra de tareas."),
+    policy(Hive::Hkcu, r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_IrisRecommendations", 0, "Ocultar las recomendaciones del menú Inicio", "El menú Inicio deja de sugerir aplicaciones y archivos."),
 ];
 
 /// Igualarlo a la RAM instalada agrupa los servicios en menos procesos svchost.exe.
 pub const SVCHOST_KEY: &str = r"SYSTEM\CurrentControlSet\Control";
 pub const SVCHOST_VALUE: &str = "SvcHostSplitThresholdInKB";
+pub const SVCHOST_TITLE: &str = "Agrupar procesos svchost según la RAM";
+pub const SVCHOST_DESCRIPTION: &str =
+    "Junta los servicios en menos procesos svchost. Ahorra memoria, pero reduce el aislamiento entre servicios.";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_entry_has_a_title_and_a_description() {
+        for s in SERVICES {
+            assert!(!s.title.trim().is_empty(), "title vacío en {}", s.name);
+            assert!(!s.description.trim().is_empty(), "description vacía en {}", s.name);
+        }
+        assert!(!SYSMAIN.title.trim().is_empty());
+        assert!(!SYSMAIN.description.trim().is_empty());
+        for t in TASKS {
+            assert!(!t.title.trim().is_empty(), "title vacío en {}", t.path);
+            assert!(!t.description.trim().is_empty(), "description vacía en {}", t.path);
+        }
+        for p in POLICIES {
+            assert!(!p.title.trim().is_empty(), "title vacío en {}", p.name);
+            assert!(!p.description.trim().is_empty(), "description vacía en {}", p.name);
+        }
+        assert!(!SVCHOST_TITLE.trim().is_empty());
+        assert!(!SVCHOST_DESCRIPTION.trim().is_empty());
+    }
+
+    #[test]
+    fn manual_services_announce_manual_and_have_a_disabled_title() {
+        for s in SERVICES {
+            if s.target == MANUAL {
+                assert!(s.title.starts_with("Poner en manual"), "{}", s.name);
+                if !KEEP_MANUAL.contains(&s.name) {
+                    let title = s.title_max.unwrap_or_else(|| panic!("falta title_max en {}", s.name));
+                    assert!(title.starts_with("Desactivar"), "{}", s.name);
+                }
+            } else {
+                assert!(s.title_max.is_none(), "title_max sobra en {}", s.name);
+            }
+        }
+    }
+}

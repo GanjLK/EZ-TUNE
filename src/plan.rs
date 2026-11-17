@@ -73,6 +73,8 @@ pub fn build(snap: &Snapshot, maximo: bool) -> Vec<Change> {
         } else {
             target
         };
+        // Solo se restringe: si ya está más deshabilitado que el objetivo, se deja como está.
+        let target = target.max(current);
         let svc = |start| Setting::Service { name: name.into(), start };
         push(Group::Services, name.into(), risk, svc(current), svc(target));
     }
@@ -149,6 +151,12 @@ mod tests {
         assert!(!sel("Spooler"));
         assert!(!sel("DiagTrack"));
         assert!(sel("Fax"));
+    }
+
+    #[test]
+    fn never_loosens_a_disabled_service() {
+        let plan = build(&snap(&[("WerSvc", DISABLED)], false), false);
+        assert!(!plan.iter().find(|c| c.label == "WerSvc").unwrap().pending());
     }
 
     #[test]

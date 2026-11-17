@@ -15,7 +15,7 @@ App de escritorio (Rust + egui) para gestionar el debloat de Windows: servicios,
 
 - Errores como `Result<_, String>` y se muestran en la interfaz; nunca `unwrap()` sobre algo del sistema.
 - Trabajo lento en un hilo con `mpsc`, como `App::spawn` en `app.rs`.
-- Todo comando externo pasa por `system::powershell` o `system::run`.
+- Todo comando externo pasa por `system.rs` (`powershell` o las funciones que ya existen ahí).
 - Textos de interfaz y comentarios en español.
 
 ## Compilar

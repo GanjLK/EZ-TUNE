@@ -1,0 +1,227 @@
+use std::path::PathBuf;
+
+use serde::Serialize;
+
+use crate::appx;
+use crate::backup;
+use crate::catalog::Risk;
+use crate::plan::{self, Group, Snapshot};
+use crate::system;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Change {
+    id: String,
+    group: &'static str,
+    label: String,
+    risk: &'static str,
+    before: String,
+    after: String,
+    pending: bool,
+    selected: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ItemResult {
+    id: String,
+    ok: bool,
+    message: String,
+}
+
+#[derive(Serialize)]
+pub struct ApplyReport {
+    results: Vec<ItemResult>,
+    log: Vec<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupInfo {
+    path: String,
+    name: String,
+    count: Option<usize>,
+    error: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppPackage {
+    name: String,
+    full_name: String,
+    suggested: bool,
+}
+
+impl Change {
+    fn from(change: plan::Change) -> Self {
+        let pending = change.pending();
+        Self {
+            id: id(&change),
+            group: group_name(change.group),
+            label: change.label,
+            risk: risk_name(change.risk),
+            before: change.before.describe(),
+            after: change.after.describe(),
+            pending,
+            selected: change.selected,
+        }
+    }
+}
+
+fn id(change: &plan::Change) -> String {
+    format!("{}:{}", group_name(change.group), change.label)
+}
+
+fn group_name(group: Group) -> &'static str {
+    match group {
+        Group::Services => "services",
+        Group::Tasks => "tasks",
+        Group::Privacy => "privacy",
+    }
+}
+
+fn risk_name(risk: Risk) -> &'static str {
+    match risk {
+        Risk::Safe => "safe",
+        Risk::Aggressive => "aggressive",
+    }
+}
+
+#[tauri::command]
+pub async fn scan(maximo: bool) -> Result<Vec<Change>, String> {
+    blocking(move || {
+        let snapshot = Snapshot::capture()?;
+        Ok(plan::build(&snapshot, maximo).into_iter().map(Change::from).collect())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn apply(ids: Vec<String>, maximo: bool) -> Result<ApplyReport, String> {
+    blocking(move || {
+        let snapshot = Snapshot::capture()?;
+        let jobs: Vec<(String, plan::Change)> = plan::build(&snapshot, maximo)
+            .into_iter()
+            .filter(|c| c.pending() && ids.contains(&id(c)))
+            .map(|c| (id(&c), c))
+            .collect();
+
+        let mut log = Vec::new();
+        let before = jobs.iter().map(|(_, c)| c.before.clone()).collect();
+        match backup::save(before) {
+            Ok(path) => log.push(format!("Respaldo guardado en {}", path.display())),
+            Err(e) => {
+                log.push(format!("No se pudo guardar el respaldo, no se aplicó nada: {e}"));
+                return Ok(ApplyReport { results: Vec::new(), log });
+            }
+        }
+
+        log.push(system::create_restore_point());
+        let results = jobs
+            .into_iter()
+            .map(|(id, change)| {
+                let (ok, message) = match system::apply(&change.after) {
+                    Ok(message) => (true, message),
+                    Err(message) => (false, message),
+                };
+                ItemResult { id, ok, message }
+            })
+            .collect();
+        log.push("Listo. Reinicia el equipo para que todo surta efecto.".into());
+        Ok(ApplyReport { results, log })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn list_backups() -> Result<Vec<BackupInfo>, String> {
+    blocking(|| {
+        Ok(backup::list()
+            .into_iter()
+            .map(|path| {
+                let (count, error) = match backup::load(&path) {
+                    Ok(b) => (Some(b.settings.len()), None),
+                    Err(e) => (None, Some(e)),
+                };
+                BackupInfo {
+                    name: path.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+                    path: path.display().to_string(),
+                    count,
+                    error,
+                }
+            })
+            .collect())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn restore(path: String) -> Result<Vec<String>, String> {
+    blocking(move || {
+        let path = PathBuf::from(path);
+        let backup = backup::load(&path)?;
+        let mut log = vec![format!("Restaurando {}", path.display())];
+        for setting in &backup.settings {
+            if let Err(e) = system::apply(setting) {
+                log.push(format!("Error en {setting:?}: {e}"));
+            }
+        }
+        log.push(format!(
+            "Restaurados {} ajustes. Reinicia para completar.",
+            backup.settings.len()
+        ));
+        Ok(log)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn open_backups_folder() -> Result<(), String> {
+    blocking(|| {
+        std::fs::create_dir_all(backup::dir()).map_err(|e| e.to_string())?;
+        std::process::Command::new("explorer")
+            .arg(backup::dir())
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("explorer: {e}"))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn list_apps() -> Result<Vec<AppPackage>, String> {
+    blocking(|| {
+        Ok(appx::list()?
+            .into_iter()
+            .map(|app| AppPackage {
+                name: app.name,
+                full_name: app.full_name,
+                suggested: app.suggested,
+            })
+            .collect())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn remove_apps(full_names: Vec<String>) -> Result<Vec<ItemResult>, String> {
+    blocking(move || {
+        Ok(full_names
+            .into_iter()
+            .map(|id| {
+                let (ok, message) = match appx::remove(&id) {
+                    Ok(message) => (true, message),
+                    Err(message) => (false, message),
+                };
+                ItemResult { id, ok, message }
+            })
+            .collect())
+    })
+    .await
+}
+
+async fn blocking<T: Send + 'static>(
+    job: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(job).await.map_err(|e| e.to_string())?
+}

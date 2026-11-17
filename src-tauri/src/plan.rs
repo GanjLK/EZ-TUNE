@@ -48,7 +48,6 @@ pub struct Change {
     pub before: Setting,
     pub after: Setting,
     pub selected: bool,
-    pub status: Option<Result<String, String>>,
 }
 
 impl Change {
@@ -62,7 +61,7 @@ pub fn build(snap: &Snapshot, maximo: bool) -> Vec<Change> {
     let mut out = Vec::new();
     let mut push = |group, label: String, risk, before: Setting, after: Setting| {
         let selected = risk == Risk::Safe && before != after;
-        out.push(Change { group, label, risk, before, after, selected, status: None });
+        out.push(Change { group, label, risk, before, after, selected });
     };
 
     let sysmain = (!snap.has_hdd).then_some((catalog::SYSMAIN, DISABLED, Risk::Safe));

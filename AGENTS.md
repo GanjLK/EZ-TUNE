@@ -18,6 +18,10 @@ App de escritorio (Rust + egui) para gestionar el debloat de Windows: servicios,
 - Todo comando externo pasa por `system.rs` (`powershell` o las funciones que ya existen ahí).
 - Textos de interfaz y comentarios en español.
 
+## Skills
+
+`ponytail` + `antislop-code` siempre; `antislop-ui` en cambios de interfaz; `diagnosing-bugs` para fallos.
+
 ## Compilar
 
 Toolchain `stable-x86_64-pc-windows-gnu`. Verificar con `cargo check --tests` y `cargo clippy --tests`. `cargo build` todavía falla al enlazar porque falta `as.exe` en el toolchain GNU.

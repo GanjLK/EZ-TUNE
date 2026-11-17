@@ -59,6 +59,9 @@ impl App {
     }
 
     fn spawn(&mut self, ctx: &egui::Context, what: &str, job: impl FnOnce() -> Msg + Send + 'static) {
+        if self.busy.is_some() {
+            return;
+        }
         let (tx, rx) = channel();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
@@ -164,8 +167,11 @@ impl App {
     }
 
     fn changes_tab(&mut self, ui: &mut egui::Ui, group: Group) {
+        let idle = self.busy.is_none();
         ui.horizontal(|ui| {
-            if group == Group::Services && ui.checkbox(&mut self.maximo, "Modo máximo").changed() {
+            if group == Group::Services
+                && ui.add_enabled(idle, egui::Checkbox::new(&mut self.maximo, "Modo máximo")).changed()
+            {
                 self.rebuild();
             }
             let mut select = |pick: &dyn Fn(&Change) -> bool| {
@@ -173,13 +179,13 @@ impl App {
                     c.selected = c.pending() && pick(c);
                 }
             };
-            if ui.button("Solo seguros").clicked() {
+            if ui.add_enabled(idle, egui::Button::new("Solo seguros")).clicked() {
                 select(&|c| c.risk == Risk::Safe);
             }
-            if ui.button("Todo").clicked() {
+            if ui.add_enabled(idle, egui::Button::new("Todo")).clicked() {
                 select(&|_| true);
             }
-            if ui.button("Nada").clicked() {
+            if ui.add_enabled(idle, egui::Button::new("Nada")).clicked() {
                 select(&|_| false);
             }
             ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Buscar…").desired_width(180.0));
@@ -199,7 +205,7 @@ impl App {
                 let rows = self.changes.iter_mut().filter(|c| c.group == group && c.label.to_lowercase().contains(&filter));
                 for c in rows {
                     let pending = c.pending();
-                    ui.add_enabled(pending, egui::Checkbox::without_text(&mut c.selected));
+                    ui.add_enabled(idle && pending, egui::Checkbox::without_text(&mut c.selected));
                     ui.label(&c.label);
                     ui.label(c.before.describe());
                     if pending {
@@ -223,6 +229,7 @@ impl App {
     }
 
     fn backups_tab(&mut self, ui: &mut egui::Ui) {
+        let idle = self.busy.is_none();
         ui.horizontal(|ui| {
             if ui.button("Actualizar lista").clicked() {
                 self.refresh_backups();
@@ -244,7 +251,7 @@ impl App {
                     match count {
                         Ok(n) => {
                             ui.label(RichText::new(format!("{n} ajustes")).weak());
-                            if ui.button("Restaurar").clicked() {
+                            if ui.add_enabled(idle, egui::Button::new("Restaurar")).clicked() {
                                 self.confirm_restore = Some(path.clone());
                             }
                         }

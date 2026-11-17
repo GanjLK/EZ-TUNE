@@ -8,7 +8,7 @@ use crate::system::{self, Hive, Setting};
 pub struct Snapshot {
     pub services: HashMap<String, u32>,
     pub tasks: HashMap<String, bool>,
-    pub policies: Vec<Option<u32>>,
+    pub policies: Vec<Option<Option<u32>>>,
     pub svchost: Option<u32>,
     pub ram_kb: u32,
     pub has_hdd: bool,
@@ -24,7 +24,7 @@ impl Snapshot {
             tasks: system::task_states()?,
             policies: catalog::POLICIES
                 .iter()
-                .map(|(hive, path, name, _)| system::read_reg(*hive, path, name))
+                .map(|(hive, path, name, _)| system::read_policy(*hive, path, name))
                 .collect(),
             svchost: system::read_reg(Hive::Hklm, catalog::SVCHOST_KEY, catalog::SVCHOST_VALUE),
             ram_kb: system::installed_ram_kb(),
@@ -91,6 +91,7 @@ pub fn build(snap: &Snapshot, maximo: bool) -> Vec<Change> {
         value,
     };
     for (&(hive, path, name, target), &current) in catalog::POLICIES.iter().zip(&snap.policies) {
+        let Some(current) = current else { continue };
         let label = format!("{} {name}", hive.label());
         push(Group::Privacy, label, Risk::Safe, reg(hive, path, name, current), reg(hive, path, name, Some(target)));
     }
@@ -112,7 +113,7 @@ mod tests {
     fn snap(services: &[(&str, u32)], has_hdd: bool) -> Snapshot {
         Snapshot {
             services: services.iter().map(|(n, s)| (n.to_string(), *s)).collect(),
-            policies: vec![None; catalog::POLICIES.len()],
+            policies: vec![Some(None); catalog::POLICIES.len()],
             ram_kb: 16 * 1024 * 1024,
             has_hdd,
             ..Default::default()
@@ -153,5 +154,15 @@ mod tests {
     #[test]
     fn missing_services_are_skipped() {
         assert_eq!(target(&build(&snap(&[], false), false), "Fax"), None);
+    }
+
+    #[test]
+    fn policy_with_other_type_is_skipped() {
+        let (hive, _, name, _) = catalog::POLICIES[0];
+        let label = format!("{} {name}", hive.label());
+        let mut s = snap(&[], false);
+        assert!(build(&s, false).iter().any(|c| c.label == label));
+        s.policies[0] = None;
+        assert!(!build(&s, false).iter().any(|c| c.label == label));
     }
 }

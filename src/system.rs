@@ -66,6 +66,16 @@ pub fn read_reg(hive: Hive, path: &str, name: &str) -> Option<u32> {
     hive.root().open_subkey(path).ok()?.get_value(name).ok()
 }
 
+/// `None` si el valor existe con otro tipo: restaurar lo borraría, así que la política se omite.
+pub fn read_policy(hive: Hive, path: &str, name: &str) -> Option<Option<u32>> {
+    let Some(key) = hive.root().open_subkey(path).ok() else { return Some(None) };
+    match key.get_value(name) {
+        Ok(v) => Some(Some(v)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(None),
+        Err(_) => None,
+    }
+}
+
 pub fn service_start(name: &str) -> Option<u32> {
     read_reg(Hive::Hklm, &format!(r"{SERVICES_KEY}\{name}"), "Start")
 }
@@ -123,6 +133,9 @@ fn set_service(name: &str, start: u32) -> Result<String, String> {
     let is_driver = read_reg(Hive::Hklm, &path, "Type").is_some_and(|t| t & 0x3 != 0);
     if start == crate::catalog::DISABLED && !is_driver {
         let _ = run("sc.exe", &["stop", name]);
+    } else if start == 2 && !is_driver {
+        // Automático no arranca el servicio hasta el próximo inicio; si ya corre, sc.exe falla y se ignora.
+        let _ = run("sc.exe", &["start", name]);
     }
     Ok(status.into())
 }

@@ -1,10 +1,11 @@
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, channel};
 
-use eframe::egui::{self, Color32, RichText};
+use eframe::egui::{self, RichText};
 use serde::Deserialize;
 
 use crate::system;
+use crate::theme;
 
 const SUGERIDAS: &[&str] = &[
     "Microsoft.BingNews",
@@ -69,6 +70,10 @@ pub struct AppsTab {
 }
 
 impl AppsTab {
+    pub fn selected_count(&self) -> usize {
+        self.rows.iter().filter(|r| r.selected).count()
+    }
+
     pub fn ui(&mut self, ui: &mut egui::Ui) {
         self.poll(ui.ctx());
         if !self.loaded {
@@ -76,6 +81,10 @@ impl AppsTab {
         }
 
         let idle = self.busy.is_none();
+        let total = self.rows.len();
+        let selected = self.selected_count();
+        theme::header(ui, "Apps", "Apps preinstaladas de la Microsoft Store.", &format!("{selected} seleccionadas · {total} en total"));
+
         ui.horizontal(|ui| {
             if ui
                 .add_enabled(idle, egui::Button::new("Sugeridas"))
@@ -97,9 +106,8 @@ impl AppsTab {
                 self.statuses.clear();
                 self.load(ui.ctx());
             }
-            let n = self.rows.iter().filter(|r| r.selected).count();
             if ui
-                .add_enabled(idle && n > 0, egui::Button::new(format!("Quitar {n} apps")))
+                .add_enabled(idle && selected > 0, egui::Button::new(format!("Quitar {selected} apps")))
                 .clicked()
             {
                 self.confirm = true;
@@ -113,19 +121,20 @@ impl AppsTab {
         ui.label(
             RichText::new("Las apps quitadas se reinstalan desde la Microsoft Store.")
                 .small()
-                .weak(),
+                .color(theme::TEXT_DIM),
         );
         if let Some(e) = &self.error {
-            ui.label(RichText::new(e).color(Color32::from_rgb(210, 70, 70)));
+            ui.label(RichText::new(e).color(theme::ERROR));
         }
-        ui.separator();
+        ui.add_space(4.0);
 
         if self.busy.is_some() {
             ui.horizontal(|ui| {
                 ui.spinner();
+                ui.label(RichText::new("Leyendo apps instaladas…").color(theme::TEXT_DIM));
             });
         } else if self.rows.is_empty() {
-            ui.label("No hay apps para mostrar.");
+            ui.label(RichText::new("No hay apps para mostrar.").color(theme::TEXT_DIM));
         }
 
         let filter = self.filter.to_lowercase();
@@ -133,11 +142,11 @@ impl AppsTab {
             .auto_shrink(false)
             .show(ui, |ui| {
                 egui::Grid::new("apps")
-                    .striped(true)
-                    .num_columns(4)
+                    .num_columns(3)
+                    .spacing(egui::vec2(18.0, 8.0))
                     .show(ui, |ui| {
-                        for h in ["", "Nombre", "", "Resultado"] {
-                            ui.strong(h);
+                        for h in ["", "Nombre", "Resultado"] {
+                            ui.label(RichText::new(h).small().color(theme::TEXT_DIM));
                         }
                         ui.end_row();
                         let rows = self
@@ -146,22 +155,19 @@ impl AppsTab {
                             .filter(|r| r.name.to_lowercase().contains(&filter));
                         for row in rows {
                             ui.add_enabled(idle, egui::Checkbox::without_text(&mut row.selected));
-                            ui.label(&row.name);
-                            if row.suggested {
-                                ui.label(
-                                    RichText::new("sugerida")
-                                        .color(Color32::from_rgb(220, 140, 40)),
-                                );
-                            } else {
-                                ui.label("");
-                            }
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(&row.name).strong());
+                                if row.suggested {
+                                    theme::badge(ui, "sugerida", theme::TEXT_DIM, theme::RAISED);
+                                }
+                            });
                             match self.statuses.get(&row.full) {
                                 Some(Ok(s)) => {
-                                    ui.label(RichText::new(s).color(Color32::from_rgb(80, 170, 90)))
+                                    ui.label(RichText::new(s).color(theme::OK))
                                 }
                                 Some(Err(e)) => ui.label(
                                     RichText::new(format!("Error: {e}"))
-                                        .color(Color32::from_rgb(210, 70, 70)),
+                                        .color(theme::ERROR),
                                 ),
                                 None => ui.label(""),
                             };
@@ -283,8 +289,12 @@ fn confirm(ctx: &egui::Context, text: &str, mut answer: impl FnMut(bool)) {
         .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
         .show(ctx, |ui| {
             ui.label(text);
+            ui.add_space(6.0);
             ui.horizontal(|ui| {
-                if ui.button("Sí").clicked() {
+                let yes = egui::Button::new(RichText::new("Sí").strong().color(theme::BG))
+                    .fill(theme::ACCENT)
+                    .corner_radius(egui::CornerRadius::same(6));
+                if ui.add(yes).clicked() {
                     answer(true);
                 }
                 if ui.button("Cancelar").clicked() {

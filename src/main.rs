@@ -6,6 +6,7 @@ mod backup;
 mod catalog;
 mod plan;
 mod system;
+mod theme;
 
 use eframe::egui;
 

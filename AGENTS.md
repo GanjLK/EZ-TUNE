@@ -11,19 +11,13 @@ App de escritorio (Rust + egui) para gestionar el debloat de Windows: servicios,
 - `app.rs`: interfaz. El trabajo lento va en un hilo y vuelve por un `mpsc::Receiver` que se revisa en cada frame.
 - `appx.rs`: pestaña de apps preinstaladas.
 
-## Reglas de código
+## Convenciones locales
 
-Basadas en las skills `ponytail` y `antislop-code`.
-
-- El cambio más pequeño que resuelve la tarea completa. Nada de opciones, capas, traits o config que nadie pidió.
-- No agregues dependencias. Lo que haya en std, `serde_json`, `eframe` o `system.rs` alcanza.
-- Sigue la forma del código existente: mismos nombres en español para la interfaz, `Result<_, String>` para errores, hilos con `mpsc` como en `app.rs`.
-- Nunca `unwrap()` sobre algo que venga del sistema. Los errores se muestran al usuario.
-- Lógica no trivial (un parser, un filtro) deja una prueba pequeña en `#[cfg(test)]`.
-- Comentarios: solo el porqué que el código no muestra, en una línea, en español. Nada de banners, `// Paso 1`, comentarios que repiten la línea siguiente, emojis ni TODOs vagos.
-- Textos de la interfaz en español, cortos y en tono normal.
-- No toques archivos fuera de lo que pide la tarea.
+- Errores como `Result<_, String>` y se muestran en la interfaz; nunca `unwrap()` sobre algo del sistema.
+- Trabajo lento en un hilo con `mpsc`, como `App::spawn` en `app.rs`.
+- Todo comando externo pasa por `system::powershell` o `system::run`.
+- Textos de interfaz y comentarios en español.
 
 ## Compilar
 
-Toolchain `stable-x86_64-pc-windows-gnu`. `cargo build` y `cargo test` desde la raíz.
+Toolchain `stable-x86_64-pc-windows-gnu`. Verificar con `cargo check --tests` y `cargo clippy --tests`. `cargo build` todavía falla al enlazar porque falta `as.exe` en el toolchain GNU.

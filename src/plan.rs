@@ -92,7 +92,7 @@ pub fn build(snap: &Snapshot, maximo: bool) -> Vec<Change> {
     };
     for (&(hive, path, name, target), &current) in catalog::POLICIES.iter().zip(&snap.policies) {
         let Some(current) = current else { continue };
-        let label = format!("{} {name}", hive.label());
+        let label = format!(r"{}\{path}\{name}", hive.label());
         push(Group::Privacy, label, Risk::Safe, reg(hive, path, name, current), reg(hive, path, name, Some(target)));
     }
     let (key, value) = (catalog::SVCHOST_KEY, catalog::SVCHOST_VALUE);
@@ -158,8 +158,8 @@ mod tests {
 
     #[test]
     fn policy_with_other_type_is_skipped() {
-        let (hive, _, name, _) = catalog::POLICIES[0];
-        let label = format!("{} {name}", hive.label());
+        let (hive, path, name, _) = catalog::POLICIES[0];
+        let label = format!(r"{}\{path}\{name}", hive.label());
         let mut s = snap(&[], false);
         assert!(build(&s, false).iter().any(|c| c.label == label));
         s.policies[0] = None;

@@ -4,6 +4,7 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import { FolderOpen, RefreshCw } from "lucide-react";
 import { api, type AppPackage, type BackupInfo, type Change, type ItemResult } from "./api";
 import { backupDate, errorText, plural } from "./lib/format";
+import { rememberWelcome, welcomeSeen } from "./lib/onboarding";
 import { applyTheme, readTheme, rememberTheme, type ThemePref } from "./lib/theme";
 import type { View } from "./views";
 import { SECTION_META } from "./views";
@@ -16,6 +17,7 @@ import { ProgressOverlay, type Progress } from "./components/ProgressOverlay";
 import { SectionHeader, type Stat } from "./components/SectionHeader";
 import { Sidebar } from "./components/Sidebar";
 import { Toasts, type Toast } from "./components/Toasts";
+import { WelcomeDialog } from "./components/WelcomeDialog";
 import { Button } from "./components/ui";
 
 type Operation = "scan" | "apply" | "restore" | "remove";
@@ -43,6 +45,7 @@ export default function App() {
   const [dialog, setDialog] = useState<ConfirmRequest | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [welcome, setWelcome] = useState(() => !welcomeSeen());
   const toastSeq = useRef(0);
 
   const locked = operation !== null;
@@ -63,6 +66,11 @@ export default function App() {
   function changeTheme(pref: ThemePref) {
     rememberTheme(pref);
     setTheme(pref);
+  }
+
+  function closeWelcome() {
+    rememberWelcome();
+    setWelcome(false);
   }
 
   const dismissToast = useCallback((id: number) => {
@@ -288,13 +296,37 @@ export default function App() {
   function askApply() {
     const ids = selectedIds;
     if (ids.length === 0) return;
+    const perSection = new Map<Change["group"], number>();
+    const aggressive: Change[] = [];
+    for (const id of ids) {
+      const change = changeById.get(id);
+      if (!change?.pending) continue;
+      perSection.set(change.group, (perSection.get(change.group) ?? 0) + 1);
+      if (change.risk === "aggressive") aggressive.push(change);
+    }
+    const summary = [...perSection]
+      .map(([group, count]) => `${plural(count, "cambio", "cambios")} en ${SECTION_META[group].nav}`)
+      .join(" y ");
+    const names = aggressive
+      .slice(0, 3)
+      .map((change) => change.title?.trim() || change.label)
+      .join(", ");
+    const more = aggressive.length > 3 ? ` y ${aggressive.length - 3} más` : "";
+    const one = aggressive.length === 1;
+
     setDialog({
       title: `Aplicar ${plural(ids.length, "cambio", "cambios")}`,
-      description:
-        "Antes de tocar Windows se guarda un respaldo y se crea un punto de restauración. Si algo sale mal, puedes volver atrás desde Respaldos.",
+      description: `Se van a aplicar ${summary}.`,
+      points: [
+        "Antes de tocar Windows se guarda un respaldo y se crea un punto de restauración.",
+        "Hay que reiniciar el equipo para que los cambios surtan efecto.",
+        "Si algo falla, puedes volver atrás desde Respaldos.",
+      ],
       detail:
-        aggressiveCount > 0
-          ? `Incluye ${plural(aggressiveCount, "cambio agresivo", "cambios agresivos")}. Pueden afectar funciones que uses.`
+        aggressive.length > 0
+          ? `Incluye ${plural(aggressive.length, "cambio agresivo", "cambios agresivos")}: ${names}${more}. ${
+              one ? "Puede" : "Pueden"
+            } desactivar algo que uses, como imprimir o el escritorio remoto. Revísalo${one ? "" : "s"} antes.`
           : undefined,
       confirmLabel: ids.length === 1 ? "Aplicar cambio" : "Aplicar cambios",
       onConfirm: () => void applyChanges(ids),
@@ -507,6 +539,7 @@ export default function App() {
             counts={counts}
             theme={theme}
             onTheme={changeTheme}
+            onHelp={() => setWelcome(true)}
           />
 
           <main className="flex min-w-0 flex-1 flex-col">
@@ -573,7 +606,16 @@ export default function App() {
           </AnimatePresence>
 
           <ConfirmDialog request={dialog} onCancel={() => setDialog(null)} />
-          <ProgressOverlay progress={progress} onClose={closeProgress} />
+          <ProgressOverlay
+            progress={progress}
+            onClose={closeProgress}
+            onShowBackups={() => {
+              setProgress(null);
+              setBackups(null);
+              setView("backups");
+            }}
+          />
+          <WelcomeDialog open={welcome} onClose={closeWelcome} />
           <Toasts toasts={toasts} onDismiss={dismissToast} />
         </div>
       </Tooltip.Provider>

@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { motion, useReducedMotion } from "framer-motion";
-import { CircleAlert, CircleCheck, CircleX, LoaderCircle, RotateCcw } from "lucide-react";
+import { Archive, CircleAlert, CircleCheck, CircleX, LoaderCircle, RotateCcw } from "lucide-react";
 import { EASE } from "../lib/motion";
 import { Button } from "./ui";
 
@@ -24,6 +24,7 @@ export interface Progress {
 interface ProgressOverlayProps {
   progress: Progress | null;
   onClose: () => void;
+  onShowBackups?: () => void;
 }
 
 const RUNNING_TEXT: Record<Progress["kind"], string> = {
@@ -32,7 +33,7 @@ const RUNNING_TEXT: Record<Progress["kind"], string> = {
   remove: "Quitando las apps seleccionadas. Puede tardar un minuto.",
 };
 
-export function ProgressOverlay({ progress, onClose }: ProgressOverlayProps) {
+export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOverlayProps) {
   const reduce = useReducedMotion();
   const running = progress?.stage === "running";
   const hasErrors = (progress?.summary?.fail ?? 0) > 0;
@@ -41,7 +42,11 @@ export function ProgressOverlay({ progress, onClose }: ProgressOverlayProps) {
       ? RUNNING_TEXT[progress.kind]
       : progress.kind === "restore"
         ? "Terminó la restauración. Revisa el registro si algo falló."
-        : "Terminó la operación. Revisa el resultado y el registro."
+        : progress.kind === "remove"
+          ? "Terminó la operación. Revisa el resultado y el registro."
+          : hasErrors
+            ? "Algunos cambios no se pudieron aplicar. El respaldo quedó guardado por si quieres volver atrás."
+            : "Los cambios se aplicaron. El respaldo quedó guardado por si quieres volver atrás."
     : "";
 
   return (
@@ -165,7 +170,13 @@ export function ProgressOverlay({ progress, onClose }: ProgressOverlayProps) {
               )}
 
               {!running && (
-                <div className="mt-5 flex justify-end">
+                <div className="mt-5 flex justify-end gap-2">
+                  {progress?.kind === "apply" && onShowBackups && (
+                    <Button variant="outline" size="sm" onClick={onShowBackups}>
+                      <Archive className="size-3.5" />
+                      Ver respaldos
+                    </Button>
+                  )}
                   <Dialog.Close asChild>
                     <Button variant="primary" size="sm">
                       Cerrar

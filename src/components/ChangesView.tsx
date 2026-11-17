@@ -16,7 +16,7 @@ import { EASE, layoutTransition } from "../lib/motion";
 import { SECTION_META } from "../views";
 import { ListSkeleton } from "./Skeletons";
 import { EmptyState, ErrorBanner } from "./States";
-import { Badge, Button, Checkbox, Hint, Tip } from "./ui";
+import { Badge, Button, Checkbox, Tip } from "./ui";
 
 type RiskFilter = "all" | Risk;
 
@@ -25,6 +25,16 @@ const RISK_OPTIONS: { value: RiskFilter; label: string }[] = [
   { value: "safe", label: "Seguros" },
   { value: "aggressive", label: "Agresivos" },
 ];
+
+const STATE_HELP: Record<string, string> = {
+  automatico: "Automático: arranca con Windows.",
+  manual: "Manual: arranca solo cuando se necesita.",
+  deshabilitado: "Deshabilitado: no arranca nunca.",
+};
+
+function stateHelp(label: string): string | undefined {
+  return STATE_HELP[normalize(label)];
+}
 
 interface ChangesViewProps {
   group: Group;
@@ -144,7 +154,7 @@ export function ChangesView({
         </div>
 
         {group === "services" && (
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
             <label htmlFor="maximo" className="text-xs text-muted">
               Modo máximo
             </label>
@@ -158,10 +168,10 @@ export function ChangesView({
             >
               <Switch.Thumb className="block size-3.5 translate-x-0.5 rounded-full bg-muted transition-transform duration-150 data-[state=checked]:translate-x-[18px] data-[state=checked]:bg-brass" />
             </Switch.Root>
-            <Hint label="Qué hace el modo máximo">
-              Deshabilita también los servicios que suelen quedar en manual, salvo los que
-              Windows necesita. Puede afectar funciones que uses.
-            </Hint>
+            <p className="max-w-64 text-[11px] leading-snug text-dim">
+              Lo que iría a manual se deshabilita del todo; es más ligero, pero algunas funciones dejan de
+              arrancar solas.
+            </p>
           </div>
         )}
 
@@ -188,6 +198,17 @@ export function ChangesView({
             Nada
           </Button>
         </div>
+      </div>
+
+      <div className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-1.5 border-b border-line px-6 py-2 text-[11px] leading-snug text-muted">
+        <span className="flex items-center gap-2">
+          <Badge tone="safe">Seguro</Badge>
+          No afecta funciones que uses a diario.
+        </span>
+        <span className="flex items-center gap-2">
+          <Badge tone="risk">Agresivo</Badge>
+          Puede desactivar algo que sí uses (por ejemplo, imprimir o escritorio remoto). Revísalo antes.
+        </span>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -299,6 +320,20 @@ function ChangeRow({
   const title = change.title?.trim() || change.label;
   const description = change.description?.trim();
   const technical = title !== change.label;
+  const stateNote =
+    change.group === "services"
+      ? [...new Set([change.before, change.after])]
+          .map(stateHelp)
+          .filter(Boolean)
+          .join(" ")
+      : "";
+  const stateLine = (
+    <>
+      <span className={change.pending ? "text-muted" : "text-dim"}>{change.before}</span>
+      <ArrowRight className="size-3 shrink-0 text-dim/70" aria-hidden="true" />
+      <span className={change.pending ? "text-ink" : "text-dim"}>{change.after}</span>
+    </>
+  );
 
   return (
     <motion.li
@@ -348,11 +383,18 @@ function ChangeRow({
           </Tip>
         )}
 
-        <div className="mt-1 flex items-center gap-1.5 text-xs leading-4">
-          <span className={change.pending ? "text-muted" : "text-dim"}>{change.before}</span>
-          <ArrowRight className="size-3 shrink-0 text-dim/70" aria-hidden="true" />
-          <span className={change.pending ? "text-ink" : "text-dim"}>{change.after}</span>
-        </div>
+        {stateNote ? (
+          <Tip content={stateNote}>
+            <span
+              tabIndex={0}
+              className="mt-1 flex w-fit items-center gap-1.5 rounded-sm text-xs leading-4"
+            >
+              {stateLine}
+            </span>
+          </Tip>
+        ) : (
+          <span className="mt-1 flex items-center gap-1.5 text-xs leading-4">{stateLine}</span>
+        )}
 
         {result && (
           <div

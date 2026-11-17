@@ -1,9 +1,11 @@
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
+import { Check } from "lucide-react";
 import { Button } from "./ui";
 
 export interface ConfirmRequest {
   title: string;
   description: string;
+  points?: string[];
   detail?: string;
   confirmLabel: string;
   danger?: boolean;
@@ -34,6 +36,16 @@ export function ConfirmDialog({ request, onCancel }: ConfirmDialogProps) {
               <AlertDialog.Description className="mt-2 text-[13px] leading-relaxed text-muted">
                 {request?.description}
               </AlertDialog.Description>
+              {request?.points && (
+                <ul className="mt-3 space-y-1.5 text-[13px] leading-snug text-muted">
+                  {request.points.map((point) => (
+                    <li key={point} className="flex gap-2">
+                      <Check className="mt-0.5 size-3.5 shrink-0 text-brass" aria-hidden="true" />
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {request?.detail && (
                 <p className="mt-2 rounded-md border border-risk/25 bg-risk/10 px-2.5 py-2 text-xs leading-relaxed text-risk">
                   {request.detail}

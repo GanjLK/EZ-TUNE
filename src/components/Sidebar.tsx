@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   Archive,
   CalendarClock,
+  CircleHelp,
   Lock,
   Package,
   ShieldCheck,
@@ -27,9 +28,10 @@ interface SidebarProps {
   counts: Record<View, number>;
   theme: ThemePref;
   onTheme: (pref: ThemePref) => void;
+  onHelp: () => void;
 }
 
-export function Sidebar({ view, onNavigate, counts, theme, onTheme }: SidebarProps) {
+export function Sidebar({ view, onNavigate, counts, theme, onTheme, onHelp }: SidebarProps) {
   return (
     <aside className="flex w-[228px] shrink-0 flex-col border-r border-line bg-rail">
       <div className="flex h-16 items-center gap-2.5 px-4">
@@ -88,6 +90,17 @@ export function Sidebar({ view, onNavigate, counts, theme, onTheme }: SidebarPro
           })}
         </ul>
       </nav>
+
+      <div className="px-2 pb-1">
+        <button
+          type="button"
+          onClick={onHelp}
+          className="flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-[12px] text-muted transition-colors duration-150 hover:bg-raised/60 hover:text-ink"
+        >
+          <CircleHelp className="size-4" />
+          Cómo funciona
+        </button>
+      </div>
 
       <div className="px-3 py-3">
         <ThemeSelect pref={theme} onChange={onTheme} />

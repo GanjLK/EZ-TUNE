@@ -6,7 +6,6 @@ pub enum Risk {
     Aggressive,
 }
 
-pub const AUTO: u32 = 2;
 pub const MANUAL: u32 = 3;
 pub const DISABLED: u32 = 4;
 

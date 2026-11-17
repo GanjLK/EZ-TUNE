@@ -219,7 +219,8 @@ pub fn relaunch_as_admin() -> bool {
 }
 
 pub fn local_timestamp() -> String {
-    let t = unsafe { windows_sys::Win32::System::SystemInformation::GetLocalTime() };
+    let mut t: windows_sys::Win32::Foundation::SYSTEMTIME = unsafe { std::mem::zeroed() };
+    unsafe { windows_sys::Win32::System::SystemInformation::GetLocalTime(&mut t) };
     format!(
         "{:04}{:02}{:02}-{:02}{:02}{:02}",
         t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond

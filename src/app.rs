@@ -272,7 +272,7 @@ impl App {
             confirm(ctx, &format!("¿Restaurar {name}?"), |yes| {
                 self.confirm_restore = None;
                 if yes {
-                    self.restore(ctx, path);
+                    self.restore(ctx, path.clone());
                 }
             });
         }
@@ -298,10 +298,11 @@ fn confirm(ctx: &egui::Context, text: &str, mut answer: impl FnMut(bool)) {
 }
 
 impl eframe::App for App {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        self.poll(ctx);
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        self.poll(&ctx);
 
-        egui::TopBottomPanel::top("tabs").show(ctx, |ui| {
+        egui::Panel::top("tabs").show(ui, |ui| {
             ui.horizontal(|ui| {
                 for (tab, name) in [
                     (Tab::Services, "Servicios"),
@@ -316,7 +317,7 @@ impl eframe::App for App {
         });
 
         let pending = self.changes.iter().filter(|c| c.selected && c.pending()).count();
-        egui::TopBottomPanel::bottom("actions").show(ctx, |ui| {
+        egui::Panel::bottom("actions").show(ui, |ui| {
             egui::CollapsingHeader::new(format!("Registro ({})", self.log.len())).show(ui, |ui| {
                 egui::ScrollArea::vertical().max_height(120.0).stick_to_bottom(true).show(ui, |ui| {
                     for line in &self.log {
@@ -336,13 +337,13 @@ impl eframe::App for App {
                         self.confirm_apply = true;
                     }
                     if ui.add_enabled(idle, egui::Button::new("Volver a escanear")).clicked() {
-                        self.scan(ctx);
+                        self.scan(&ctx);
                     }
                 });
             });
         });
 
-        egui::CentralPanel::default().show(ctx, |ui| match self.tab {
+        egui::CentralPanel::default().show(ui, |ui| match self.tab {
             Tab::Services => self.changes_tab(ui, Group::Services),
             Tab::Tasks => self.changes_tab(ui, Group::Tasks),
             Tab::Privacy => self.changes_tab(ui, Group::Privacy),
@@ -350,6 +351,6 @@ impl eframe::App for App {
             Tab::Backups => self.backups_tab(ui),
         });
 
-        self.dialogs(ctx);
+        self.dialogs(&ctx);
     }
 }

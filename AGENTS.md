@@ -23,7 +23,9 @@ type Risk = "safe" | "aggressive";
 interface Change {
   id: string;          // único y estable: `${group}:${label}`
   group: Group;
-  label: string;
+  label: string;       // nombre técnico (servicio, tarea o clave); se muestra pequeño
+  title: string;       // acción en lenguaje claro, ej. "Desactivar la telemetría de Windows"
+  description: string; // una línea: qué hace y qué se pierde, ej. "Deja de enviar datos de uso a Microsoft."
   risk: Risk;
   before: string;      // texto ya legible, ej. "Automático"
   after: string;
@@ -53,6 +55,10 @@ Los structs Rust usan `#[serde(rename_all = "camelCase")]`.
 ## Frontend (`src/`)
 
 React + TypeScript + Vite + Tailwind CSS. Componentes accesibles con Radix UI, animaciones con framer-motion, iconos con lucide-react. Todas las llamadas a `invoke` viven en `src/api.ts`, tipadas con el contrato de arriba.
+
+## Vista en vivo
+
+`npx tauri dev` en una terminal de herdr llamada `dev`: los cambios en `src/` se ven al instante en la ventana; los de `src-tauri/` recompilan solos.
 
 ## Convenciones locales
 

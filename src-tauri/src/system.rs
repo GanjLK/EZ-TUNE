@@ -1,6 +1,10 @@
 use std::collections::HashMap;
+use std::io::Read;
 use std::os::windows::process::CommandExt;
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::sync::mpsc;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_ALL_ACCESS};
@@ -8,6 +12,10 @@ use winreg::RegKey;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const SERVICES_KEY: &str = r"SYSTEM\CurrentControlSet\Services";
+/// Ningún proceso hijo puede dejar la aplicación esperando para siempre.
+const CHILD_TIMEOUT: Duration = Duration::from_secs(120);
+/// `Checkpoint-Computer` se atasca a veces durante minutos; no debe frenar los cambios.
+const RESTORE_POINT_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Hive {
@@ -174,7 +182,7 @@ pub fn create_restore_point() -> String {
     let script = "$a = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue).Count; \
         Checkpoint-Computer -Description 'Antes de debloat-rs' -RestorePointType MODIFY_SETTINGS; \
         if (@(Get-ComputerRestorePoint).Count -gt $a) { 'creado' } else { 'omitido' }";
-    match powershell(script).as_deref() {
+    match powershell_within(script, RESTORE_POINT_TIMEOUT).as_deref() {
         Ok("creado") => "Punto de restauración creado.".into(),
         Ok(_) => "Windows no creó un punto nuevo (límite de 24 h o Protección del sistema apagada).".into(),
         Err(e) => format!("No se pudo crear el punto de restauración: {e}"),
@@ -182,28 +190,84 @@ pub fn create_restore_point() -> String {
 }
 
 pub fn powershell(script: &str) -> Result<String, String> {
+    powershell_within(script, CHILD_TIMEOUT)
+}
+
+fn powershell_within(script: &str, limit: Duration) -> Result<String, String> {
     let full = format!(
         "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $ErrorActionPreference = 'Stop'; {script}"
     );
-    run(
+    run_within(
         "powershell",
         &["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &full],
+        limit,
     )
 }
 
 fn run(exe: &str, args: &[&str]) -> Result<String, String> {
-    let out = Command::new(exe)
+    run_within(exe, args, CHILD_TIMEOUT)
+}
+
+/// `output()` espera a que el hijo cierre sus tuberías y no tiene plazo: un
+/// `Checkpoint-Computer` atascado dejaba "Aplicar cambios" animando para siempre.
+fn run_within(exe: &str, args: &[&str], limit: Duration) -> Result<String, String> {
+    let mut child = Command::new(exe)
         .args(args)
         .creation_flags(CREATE_NO_WINDOW)
-        .output()
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
         .map_err(|e| format!("{exe}: {e}"))?;
-    let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    if out.status.success() {
+
+    let (tx, rx) = mpsc::channel();
+    read_pipe(child.stdout.take(), false, tx.clone());
+    read_pipe(child.stderr.take(), true, tx);
+
+    let deadline = Instant::now() + limit;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break Some(status),
+            Ok(None) if Instant::now() >= deadline => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break None;
+            }
+            Ok(None) => thread::sleep(Duration::from_millis(50)),
+            Err(e) => return Err(format!("{exe}: {e}")),
+        }
+    };
+
+    // Tras matar al hijo se lee lo que haya; si un nieto retuviera la tubería, no se espera más.
+    let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+    let until = Instant::now() + Duration::from_secs(1);
+    for _ in 0..2 {
+        match rx.recv_timeout(until.saturating_duration_since(Instant::now())) {
+            Ok((true, buf)) => stderr = buf,
+            Ok((false, buf)) => stdout = buf,
+            Err(_) => break,
+        }
+    }
+
+    let Some(status) = status else {
+        return Err(format!("{exe}: no respondió en {} s", limit.as_secs()));
+    };
+    let stdout = String::from_utf8_lossy(&stdout).trim().to_string();
+    if status.success() {
         Ok(stdout)
     } else {
-        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        let stderr = String::from_utf8_lossy(&stderr).trim().to_string();
         Err(if stderr.is_empty() { stdout } else { stderr })
     }
+}
+
+fn read_pipe(stream: Option<impl Read + Send + 'static>, is_err: bool, tx: mpsc::Sender<(bool, Vec<u8>)>) {
+    let Some(mut stream) = stream else { return };
+    thread::spawn(move || {
+        let mut buf = Vec::new();
+        let _ = stream.read_to_end(&mut buf);
+        let _ = tx.send((is_err, buf));
+    });
 }
 
 pub fn is_admin() -> bool {
@@ -238,4 +302,35 @@ pub fn local_timestamp() -> String {
         "{:04}{:02}{:02}-{:02}{:02}{:02}",
         t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn un_hijo_colgado_no_deja_la_app_esperando() {
+        let start = Instant::now();
+        let err = run_within(
+            "powershell",
+            &["-NoProfile", "-NonInteractive", "-Command", "Start-Sleep -Seconds 60"],
+            Duration::from_secs(1),
+        )
+        .unwrap_err();
+
+        assert!(err.contains("no respondió"), "{err}");
+        assert!(start.elapsed() < Duration::from_secs(15), "tardó {:?}", start.elapsed());
+    }
+
+    #[test]
+    fn el_hijo_no_espera_entrada() {
+        // Sin stdin cerrado, leer la entrada se queda esperando y la aplicación nunca termina.
+        let out = run_within(
+            "powershell",
+            &["-NoProfile", "-NonInteractive", "-Command", "[Console]::In.ReadToEnd(); 'ok'"],
+            Duration::from_secs(20),
+        );
+
+        assert_eq!(out.unwrap(), "ok");
+    }
 }

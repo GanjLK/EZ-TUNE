@@ -4,6 +4,9 @@ const STORAGE_KEY = "debloat-tema";
 const TRANSITION_MS = 240;
 
 export function readTheme(): ThemePref {
+  const pedido = new URLSearchParams(window.location.search).get("tema");
+  if (pedido === "claro") return "light";
+  if (pedido === "oscuro") return "dark";
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === "light" || saved === "dark" || saved === "system") return saved;

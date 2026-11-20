@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig } from "framer-motion";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { FolderOpen, RefreshCw } from "lucide-react";
-import { api, type AppPackage, type BackupInfo, type Change, type DeviceInfo, type ItemResult } from "./api";
+import { api, demoMode, type AppPackage, type BackupInfo, type Change, type DeviceInfo, type ItemResult } from "./api";
 import { backupDate, errorText, plural } from "./lib/format";
 import { rememberWelcome, welcomeSeen } from "./lib/onboarding";
 import { dismissSplash } from "./lib/splash";
@@ -23,8 +23,16 @@ import { Button } from "./components/ui";
 
 type Operation = "scan" | "apply" | "restore" | "remove";
 
+// Parámetros solo para capturas del README; en la app de Tauri nunca llegan.
+const CAPTURE = new URLSearchParams(window.location.search);
+
+function initialView(): View {
+  const vista = CAPTURE.get("vista");
+  return vista === "apps" ? "apps" : vista === "respaldos" ? "backups" : "services";
+}
+
 export default function App() {
-  const [view, setView] = useState<View>("services");
+  const [view, setView] = useState<View>(initialView);
   const [theme, setTheme] = useState<ThemePref>(readTheme);
   const [changes, setChanges] = useState<Change[] | null>(null);
   const [changesError, setChangesError] = useState<string | null>(null);
@@ -44,9 +52,17 @@ export default function App() {
   const [backupsLoading, setBackupsLoading] = useState(false);
 
   const [dialog, setDialog] = useState<ConfirmRequest | null>(null);
-  const [progress, setProgress] = useState<Progress | null>(null);
+  const [progress, setProgress] = useState<Progress | null>(() =>
+    CAPTURE.get("progreso") === "1"
+      ? { kind: "apply", title: "Aplicando cambios", stage: "running", log: [] }
+      : null,
+  );
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [welcome, setWelcome] = useState(() => !welcomeSeen());
+  const [welcome, setWelcome] = useState(() => {
+    const pedida = CAPTURE.get("bienvenida");
+    if (pedida !== null) return pedida === "1";
+    return !demoMode && !welcomeSeen();
+  });
   const [device, setDevice] = useState<DeviceInfo | null | undefined>(undefined);
   const toastSeq = useRef(0);
 

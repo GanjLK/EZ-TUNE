@@ -1,5 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { demo } from "./lib/demo";
+
+/** En el navegador (capturas, vista previa) no hay backend de Tauri. */
+export const demoMode = !("__TAURI_INTERNALS__" in window);
 
 export type Group = "services" | "tasks" | "privacy";
 export type Risk = "safe" | "aggressive";
@@ -36,6 +40,7 @@ export interface ApplyProgress {
 }
 
 export function onApplyProgress(callback: (progress: ApplyProgress) => void): Promise<() => void> {
+  if (demoMode) return demo.onProgress(callback);
   return listen<ApplyProgress>("apply-progress", (event) => callback(event.payload));
 }
 
@@ -59,12 +64,20 @@ export interface DeviceInfo {
 }
 
 export const api = {
-  scan: (maximo: boolean) => invoke<Change[]>("scan", { maximo }),
-  apply: (ids: string[], maximo: boolean) => invoke<ApplyReport>("apply", { ids, maximo }),
-  listBackups: () => invoke<BackupInfo[]>("list_backups"),
-  restore: (path: string) => invoke<string[]>("restore", { path }),
-  openBackupsFolder: () => invoke<void>("open_backups_folder"),
-  listApps: () => invoke<AppPackage[]>("list_apps"),
-  removeApps: (fullNames: string[]) => invoke<ItemResult[]>("remove_apps", { fullNames }),
-  deviceInfo: () => invoke<DeviceInfo>("device_info"),
+  scan: (maximo: boolean) =>
+    demoMode ? demo.scan() : invoke<Change[]>("scan", { maximo }),
+  apply: (ids: string[], maximo: boolean) =>
+    demoMode ? demo.apply(ids) : invoke<ApplyReport>("apply", { ids, maximo }),
+  listBackups: () =>
+    demoMode ? demo.listBackups() : invoke<BackupInfo[]>("list_backups"),
+  restore: (path: string) =>
+    demoMode ? demo.restore() : invoke<string[]>("restore", { path }),
+  openBackupsFolder: () =>
+    demoMode ? demo.openBackupsFolder() : invoke<void>("open_backups_folder"),
+  listApps: () =>
+    demoMode ? demo.listApps() : invoke<AppPackage[]>("list_apps"),
+  removeApps: (fullNames: string[]) =>
+    demoMode ? demo.removeApps(fullNames) : invoke<ItemResult[]>("remove_apps", { fullNames }),
+  deviceInfo: () =>
+    demoMode ? demo.deviceInfo() : invoke<DeviceInfo>("device_info"),
 };

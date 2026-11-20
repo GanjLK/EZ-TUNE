@@ -15,7 +15,7 @@ pub struct Change {
     group: &'static str,
     label: String,
     title: String,
-    description: &'static str,
+    description: String,
     risk: &'static str,
     before: String,
     after: String,
@@ -52,6 +52,14 @@ pub struct AppPackage {
     name: String,
     full_name: String,
     suggested: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceInfo {
+    laptop: bool,
+    has_hdd: bool,
+    summary: String,
 }
 
 impl Change {
@@ -220,6 +228,17 @@ pub async fn remove_apps(full_names: Vec<String>) -> Result<Vec<ItemResult>, Str
                 ItemResult { id, ok, message }
             })
             .collect())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn device_info() -> Result<DeviceInfo, String> {
+    blocking(|| {
+        let (laptop, has_hdd) = system::device();
+        let equipo = if laptop { "Portátil" } else { "Torre" };
+        let disco = if has_hdd { "HDD" } else { "SSD" };
+        Ok(DeviceInfo { laptop, has_hdd, summary: format!("{equipo} con {disco}") })
     })
     .await
 }

@@ -11,12 +11,14 @@ pub struct Snapshot {
     pub policies: Vec<Option<Option<u32>>>,
     pub svchost: Option<u32>,
     pub ram_kb: u32,
+    pub laptop: bool,
     pub has_hdd: bool,
 }
 
 impl Snapshot {
     pub fn capture() -> Result<Self, String> {
         let names = catalog::SERVICES.iter().map(|s| s.name).chain([catalog::SYSMAIN.name]);
+        let (laptop, has_hdd) = system::device();
         Ok(Self {
             services: names
                 .filter_map(|n| Some((n.to_string(), system::service_start(n)?)))
@@ -28,7 +30,8 @@ impl Snapshot {
                 .collect(),
             svchost: system::read_reg(Hive::Hklm, catalog::SVCHOST_KEY, catalog::SVCHOST_VALUE),
             ram_kb: system::installed_ram_kb(),
-            has_hdd: system::has_hdd(),
+            laptop,
+            has_hdd,
         })
     }
 }
@@ -45,7 +48,7 @@ pub struct Change {
     pub group: Group,
     pub label: String,
     pub title: String,
-    pub description: &'static str,
+    pub description: String,
     pub risk: Risk,
     pub before: Setting,
     pub after: Setting,
@@ -61,7 +64,7 @@ impl Change {
 /// Lo que no existe en este equipo (servicio o tarea) no aparece en el plan.
 pub fn build(snap: &Snapshot, maximo: bool) -> Vec<Change> {
     let mut out = Vec::new();
-    let mut push = |group, label: String, title: &str, description: &'static str, risk, before: Setting, after: Setting| {
+    let mut push = |group, label: String, title: &str, description: String, risk, before: Setting, after: Setting| {
         let selected = risk == Risk::Safe && before != after;
         out.push(Change { group, label, title: title.into(), description, risk, before, after, selected });
     };
@@ -69,19 +72,31 @@ pub fn build(snap: &Snapshot, maximo: bool) -> Vec<Change> {
     let sysmain = (!snap.has_hdd).then_some(&catalog::SYSMAIN);
     for s in catalog::SERVICES.iter().chain(sysmain) {
         let Some(&current) = snap.services.get(s.name) else { continue };
-        let target = if maximo && s.target == MANUAL && !catalog::KEEP_MANUAL.contains(&s.name) {
+        let mut target = if maximo && s.target == MANUAL && !catalog::KEEP_MANUAL.contains(&s.name) {
             DISABLED
         } else {
             s.target
         };
+        // En portátil, sensores, biometría o entrada táctil nunca bajan de Manual.
+        let capped = snap.laptop
+            && target > MANUAL
+            && catalog::LAPTOP_KEEP.iter().any(|n| n.eq_ignore_ascii_case(s.name));
+        if capped {
+            target = MANUAL;
+        }
         // Solo se restringe: si ya está más deshabilitado que el objetivo, se deja como está.
         let target = target.max(current);
+        let description = if capped && target == MANUAL {
+            format!("{} {}", s.description, catalog::LAPTOP_NOTE)
+        } else {
+            s.description.to_string()
+        };
         let svc = |start| Setting::Service { name: s.name.into(), start };
         push(
             Group::Services,
             s.name.into(),
-            s.title_for(target),
-            s.description,
+            s.title_for(target, snap.laptop),
+            description,
             s.risk,
             svc(current),
             svc(target),
@@ -92,7 +107,7 @@ pub fn build(snap: &Snapshot, maximo: bool) -> Vec<Change> {
         let Some(&enabled) = snap.tasks.get(t.path) else { continue };
         let task = |enabled| Setting::Task { path: t.path.into(), enabled };
         let label = t.path.rsplit('\\').next().unwrap_or(t.path).to_string();
-        push(Group::Tasks, label, t.title, t.description, Risk::Safe, task(enabled), task(false));
+        push(Group::Tasks, label, t.title, t.description.into(), Risk::Safe, task(enabled), task(false));
     }
 
     let reg = |hive, path: &str, name: &str, value| Setting::Reg {
@@ -108,7 +123,7 @@ pub fn build(snap: &Snapshot, maximo: bool) -> Vec<Change> {
             Group::Privacy,
             label,
             p.title,
-            p.description,
+            p.description.into(),
             Risk::Safe,
             reg(p.hive, p.path, p.name, current),
             reg(p.hive, p.path, p.name, Some(p.value)),
@@ -119,7 +134,7 @@ pub fn build(snap: &Snapshot, maximo: bool) -> Vec<Change> {
         Group::Privacy,
         value.into(),
         catalog::SVCHOST_TITLE,
-        catalog::SVCHOST_DESCRIPTION,
+        catalog::SVCHOST_DESCRIPTION.into(),
         Risk::Safe,
         reg(Hive::Hklm, key, value, snap.svchost),
         reg(Hive::Hklm, key, value, Some(snap.ram_kb)),
@@ -139,6 +154,10 @@ mod tests {
             has_hdd,
             ..Default::default()
         }
+    }
+
+    fn laptop_snap(services: &[(&str, u32)], has_hdd: bool) -> Snapshot {
+        Snapshot { laptop: true, ..snap(services, has_hdd) }
     }
 
     fn target(plan: &[Change], name: &str) -> Option<u32> {
@@ -181,6 +200,44 @@ mod tests {
     #[test]
     fn missing_services_are_skipped() {
         assert_eq!(target(&build(&snap(&[], false), false), "Fax"), None);
+    }
+
+    #[test]
+    fn laptop_services_never_go_below_manual() {
+        let present = [("WbioSrvc", 2), ("WerSvc", 2)];
+        assert_eq!(target(&build(&laptop_snap(&present, false), true), "WbioSrvc"), Some(MANUAL));
+        assert_eq!(target(&build(&snap(&present, false), true), "WbioSrvc"), Some(DISABLED));
+        // Un servicio fuera de LAPTOP_KEEP sí se deshabilita en modo máximo.
+        assert_eq!(target(&build(&laptop_snap(&present, false), true), "WerSvc"), Some(DISABLED));
+    }
+
+    #[test]
+    fn laptop_announces_a_disabled_service_goes_to_manual() {
+        let s = laptop_snap(&[("lfsvc", 2)], false);
+        let plan = build(&s, true);
+        let change = plan.iter().find(|c| c.label == "lfsvc").unwrap();
+        assert_eq!(target(&plan, "lfsvc"), Some(MANUAL));
+        assert!(change.title.starts_with("Poner en manual"), "{}", change.title);
+        assert!(change.description.contains(catalog::LAPTOP_NOTE));
+        // En torre no se añade la nota.
+        let tower = build(&snap(&[("lfsvc", 2)], false), false);
+        assert_eq!(target(&tower, "lfsvc"), Some(DISABLED));
+        assert!(!tower.iter().find(|c| c.label == "lfsvc").unwrap().description.contains(catalog::LAPTOP_NOTE));
+    }
+
+    #[test]
+    fn laptop_never_revives_a_disabled_service() {
+        let plan = build(&laptop_snap(&[("lfsvc", DISABLED)], false), true);
+        assert!(!plan.iter().find(|c| c.label == "lfsvc").unwrap().pending());
+    }
+
+    #[test]
+    fn bits_notifications_and_fonts_stay_manual_at_max() {
+        let present = [("BITS", 2), ("WpnService", 2), ("FontCache", 2)];
+        let plan = build(&snap(&present, false), true);
+        for name in ["BITS", "WpnService", "FontCache"] {
+            assert_eq!(target(&plan, name), Some(MANUAL));
+        }
     }
 
     #[test]

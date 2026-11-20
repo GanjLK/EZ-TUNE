@@ -164,11 +164,20 @@ pub fn task_states() -> Result<HashMap<String, bool>, String> {
     Ok(rows.into_iter().map(|r| (r.p, r.e)).collect())
 }
 
-pub fn has_hdd() -> bool {
-    powershell("@(Get-PhysicalDisk | Where-Object MediaType -eq 'HDD').Count")
-        .map(|n| n != "0")
-        // Si no se puede consultar, se asume HDD para no deshabilitar SysMain a ciegas.
-        .unwrap_or(true)
+/// (portátil, tiene HDD) en una sola consulta. Si falla, se asume portátil y HDD: lo más prudente.
+pub fn device() -> (bool, bool) {
+    let script = "$c = @(Get-CimInstance Win32_SystemEnclosure).ChassisTypes; \
+        $p = @(Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue).Count -gt 0 -or \
+             @($c | Where-Object { 8, 9, 10, 14, 30, 31, 32 -contains $_ }).Count -gt 0; \
+        $h = @(Get-PhysicalDisk | Where-Object MediaType -eq 'HDD').Count -gt 0; \
+        '{0}|{1}' -f $p, $h";
+    powershell(script).map_or((true, true), |out| parse_device(&out))
+}
+
+/// Marcas `True`/`False` separadas por `|`; cualquier otra cosa cae en el lado prudente.
+fn parse_device(out: &str) -> (bool, bool) {
+    let mut parts = out.trim().split('|');
+    (parts.next() != Some("False"), parts.next() != Some("False"))
 }
 
 pub fn installed_ram_kb() -> u32 {
@@ -307,6 +316,15 @@ pub fn local_timestamp() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn device_flags_se_leen_y_lo_raro_cae_en_el_lado_prudente() {
+        assert_eq!(parse_device("True|False"), (true, false));
+        assert_eq!(parse_device("False|True"), (false, true));
+        assert_eq!(parse_device("True|True"), (true, true));
+        assert_eq!(parse_device("False|False"), (false, false));
+        assert_eq!(parse_device("basura"), (true, true));
+    }
 
     #[test]
     fn un_hijo_colgado_no_deja_la_app_esperando() {

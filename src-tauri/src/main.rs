@@ -22,6 +22,7 @@ fn main() {
             commands::open_backups_folder,
             commands::list_apps,
             commands::remove_apps,
+            commands::device_info,
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar la ventana");

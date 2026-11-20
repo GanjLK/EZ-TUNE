@@ -18,13 +18,16 @@ pub struct Service {
     pub title: &'static str,
     /// Título alternativo cuando el objetivo real es Deshabilitado (modo máximo).
     pub title_max: Option<&'static str>,
+    /// Título cuando en portátil se queda en Manual en vez de Deshabilitado.
+    pub title_laptop: Option<&'static str>,
     pub description: &'static str,
 }
 
 impl Service {
-    pub fn title_for(&self, after: u32) -> &'static str {
-        match self.title_max {
-            Some(title) if after == DISABLED => title,
+    pub fn title_for(&self, after: u32, laptop: bool) -> &'static str {
+        match (self.title_laptop, self.title_max) {
+            (Some(title), _) if laptop && after == MANUAL => title,
+            (_, Some(title)) if after == DISABLED => title,
             _ => self.title,
         }
     }
@@ -38,7 +41,18 @@ const fn svc(
     title_max: Option<&'static str>,
     description: &'static str,
 ) -> Service {
-    Service { name, target, risk, title, title_max, description }
+    Service { name, target, risk, title, title_max, title_laptop: None, description }
+}
+
+const fn svc_laptop(
+    name: &'static str,
+    target: u32,
+    risk: Risk,
+    title: &'static str,
+    title_laptop: &'static str,
+    description: &'static str,
+) -> Service {
+    Service { name, target, risk, title, title_max: None, title_laptop: Some(title_laptop), description }
 }
 
 pub const SERVICES: &[Service] = &[
@@ -47,7 +61,7 @@ pub const SERVICES: &[Service] = &[
     svc("PcaSvc", MANUAL, S, "Poner en manual el Asistente de compatibilidad de programas", Some("Desactivar el Asistente de compatibilidad de programas"), "Solo se inicia cuando hace falta. Deja de avisar y de aplicar arreglos a programas antiguos."),
     svc("CDPSvc", MANUAL, S, "Poner en manual la plataforma de dispositivos conectados", None, "Solo se inicia cuando hace falta. Compartir cerca y las conexiones entre dispositivos pueden fallar."),
     svc("CDPUserSvc", MANUAL, S, "Poner en manual la plataforma de dispositivos conectados del usuario", None, "Solo se inicia cuando hace falta. Afecta a Compartir cerca y a la continuidad entre dispositivos."),
-    svc("lfsvc", DISABLED, S, "Desactivar la ubicación de Windows", None, "Las aplicaciones dejan de poder obtener tu posición."),
+    svc_laptop("lfsvc", DISABLED, S, "Desactivar la ubicación de Windows", "Poner en manual la ubicación de Windows", "Las aplicaciones dejan de poder obtener tu posición."),
     svc("MapsBroker", MANUAL, S, "Poner en manual el administrador de mapas", Some("Desactivar el administrador de mapas descargados"), "Solo se inicia al abrir la app Mapas. Los mapas sin conexión dejan de actualizarse."),
     svc("SensrSvc", MANUAL, S, "Poner en manual el servicio de sensores", Some("Desactivar el servicio de sensores"), "Solo se inicia cuando hace falta. La rotación automática y el brillo por luz ambiental pueden fallar."),
     svc("SensorDataService", MANUAL, S, "Poner en manual el servicio de datos de sensores", Some("Desactivar el servicio de datos de sensores"), "Solo se inicia cuando hace falta. Las apps que leen los sensores del equipo pueden fallar."),
@@ -92,15 +106,31 @@ pub const SERVICES: &[Service] = &[
     svc("TieringEngineService", DISABLED, S, "Desactivar la gestión de niveles de almacenamiento", None, "Los volúmenes que combinan SSD y HDD dejan de mover datos entre niveles."),
     svc("UevAgentService", DISABLED, S, "Desactivar la virtualización de la experiencia de usuario", None, "Las empresas dejan de sincronizar ajustes de usuario entre equipos (UE-V)."),
     svc("WarpJITService", DISABLED, S, "Desactivar la compilación JIT de WARP", None, "La renderización por software de DirectX compila más lento y algunos gráficos pueden fallar."),
-    svc("WiaRpc", DISABLED, S, "Desactivar la captura de imágenes de escáneres", None, "Las apps dejan de iniciar capturas desde escáneres y cámaras."),
+    svc_laptop("WiaRpc", DISABLED, S, "Desactivar la captura de imágenes de escáneres", "Poner en manual la captura de imágenes de escáneres", "Las apps dejan de iniciar capturas desde escáneres y cámaras."),
     svc("WFDSConMgrSvc", DISABLED, S, "Desactivar la conexión Wi-Fi Direct", None, "Las apps dejan de conectar con impresoras y pantallas por Wi-Fi Direct."),
-    svc("WPDBusEnum", DISABLED, S, "Desactivar la detección de dispositivos portátiles", None, "Los teléfonos y reproductores conectados por USB dejan de aparecer en el Explorador."),
+    svc_laptop("WPDBusEnum", DISABLED, S, "Desactivar la detección de dispositivos portátiles", "Poner en manual la detección de dispositivos portátiles", "Los teléfonos y reproductores conectados por USB dejan de aparecer en el Explorador."),
     svc("workfolderssvc", DISABLED, S, "Desactivar Carpetas de trabajo", None, "Deja de sincronizar las carpetas de trabajo de la empresa."),
     svc("SDRSVC", DISABLED, S, "Desactivar la copia de seguridad de Windows", None, "La copia de seguridad y la restauración integradas dejan de funcionar."),
     svc("uhssvc", DISABLED, S, "Desactivar el estado de Windows Update", None, "Windows deja de comprobar y reparar el estado de las actualizaciones."),
     svc("WinRM", DISABLED, S, "Desactivar la administración remota de Windows", None, "Otros equipos dejan de poder administrar este por WinRM o PowerShell remoto."),
     svc("RemoteRegistry", DISABLED, S, "Desactivar el registro remoto", None, "Otros equipos dejan de poder leer o cambiar el registro de este por red."),
     svc("WebClient", DISABLED, S, "Desactivar el cliente WebDAV", None, "Windows deja de abrir carpetas y archivos compartidos por web."),
+    svc("WdiServiceHost", MANUAL, S, "Poner en manual el diagnóstico de Windows", Some("Desactivar el diagnóstico de Windows"), "Solo se inicia al resolver un problema. Los informes de diagnóstico dejan de generarse solos."),
+    svc("WdiSystemHost", MANUAL, S, "Poner en manual el diagnóstico del sistema", Some("Desactivar el diagnóstico del sistema"), "Solo se inicia al resolver un problema. El diagnóstico de arranque y de red se ejecuta a mano."),
+    svc("DPS", MANUAL, S, "Poner en manual la directiva de diagnóstico", Some("Desactivar la directiva de diagnóstico"), "Solo se inicia cuando hace falta. Windows deja de detectar y reparar problemas comunes por su cuenta."),
+    svc("Wecsvc", MANUAL, S, "Poner en manual la recopilación de eventos", Some("Desactivar la recopilación de eventos"), "Solo se inicia cuando hace falta. Las suscripciones de eventos dejan de recopilar datos solas."),
+    svc("dam", MANUAL, S, "Poner en manual el moderador de actividad", Some("Desactivar el moderador de actividad"), "Solo se inicia cuando hace falta. Las apps de la Tienda pueden gastar más batería en segundo plano."),
+    svc("edgeupdate", MANUAL, S, "Poner en manual la actualización de Edge", Some("Desactivar la actualización de Edge"), "Solo se inicia al buscar actualizaciones. Edge se actualiza cuando el servicio vuelve a arrancar."),
+    svc("edgeupdatem", MANUAL, S, "Poner en manual la actualización de Edge con permisos", Some("Desactivar la actualización de Edge con permisos"), "Solo se inicia cuando hace falta. Las actualizaciones de Edge que piden administrador se aplican después."),
+    svc("gupdate", MANUAL, S, "Poner en manual la actualización de Chrome", Some("Desactivar la actualización de Chrome"), "Solo se inicia al buscar actualizaciones. Chrome se actualiza cuando el servicio vuelve a arrancar."),
+    svc("gupdatem", MANUAL, S, "Poner en manual la actualización de Chrome con permisos", Some("Desactivar la actualización de Chrome con permisos"), "Solo se inicia cuando hace falta. Las actualizaciones de Chrome que piden administrador se aplican después."),
+    svc("XboxGipSvc", MANUAL, S, "Poner en manual el acceso a mandos de Xbox", Some("Desactivar el acceso a mandos de Xbox"), "Solo se inicia al conectar un mando. Los mandos de Xbox pueden no detectarse hasta que arranque."),
+    svc("fhsvc", MANUAL, S, "Poner en manual el historial de archivos", Some("Desactivar el historial de archivos"), "Solo se inicia cuando hace falta. Las copias del historial de archivos se hacen solo con el servicio activo."),
+    svc("stisvc", MANUAL, S, "Poner en manual la captura de imágenes", Some("Desactivar la captura de imágenes"), "Solo se inicia al escanear. Algunos escáneres e impresoras pueden tardar en responder."),
+    svc("GraphicsPerfSvc", MANUAL, S, "Poner en manual el rendimiento de gráficos", Some("Desactivar el rendimiento de gráficos"), "Solo se inicia cuando hace falta. Los contadores de rendimiento de la GPU dejan de recogerse solos."),
+    svc("NetTcpPortSharing", MANUAL, S, "Poner en manual el uso compartido de puertos TCP", Some("Desactivar el uso compartido de puertos TCP"), "Solo se inicia si un programa lo pide. Las apps que comparten un puerto TCP con WCF pueden fallar."),
+    svc("lmhosts", MANUAL, S, "Poner en manual el soporte NetBIOS de TCP/IP", Some("Desactivar el soporte NetBIOS de TCP/IP"), "Solo se inicia cuando hace falta. La resolución de nombres NetBIOS de equipos antiguos puede fallar."),
+    svc("iphlpsvc", MANUAL, S, "Poner en manual el asistente de IP", Some("Desactivar el asistente de IP"), "Solo se inicia cuando hace falta. Teredo, 6to4 e ISATAP pueden dejar de funcionar."),
     svc("SharedAccess", DISABLED, A, "Desactivar el uso compartido de conexión a internet", None, "El equipo deja de compartir su conexión y de crear puntos de acceso."),
     svc("icssvc", MANUAL, A, "Poner en manual el punto de acceso móvil", Some("Desactivar el punto de acceso móvil"), "Solo se inicia al compartir internet. Sin el servicio, el punto de acceso móvil no funciona."),
     svc("RasMan", MANUAL, A, "Poner en manual la administración de conexiones remotas", None, "Solo se inicia cuando hace falta. Las conexiones VPN y telefónicas se crean al usarlas."),
@@ -108,7 +138,7 @@ pub const SERVICES: &[Service] = &[
     svc("SessionEnv", MANUAL, A, "Poner en manual la configuración del escritorio remoto", Some("Desactivar la configuración del escritorio remoto"), "Solo se inicia cuando hace falta. Las sesiones remotas pueden quedarse sin configuración."),
     svc("UmRdpService", MANUAL, A, "Poner en manual la redirección de puertos del escritorio remoto", Some("Desactivar la redirección de puertos del escritorio remoto"), "Solo se inicia cuando hace falta. En escritorio remoto dejan de redirigirse discos e impresoras."),
     svc("WbioSrvc", MANUAL, A, "Poner en manual el servicio biométrico", Some("Desactivar el servicio biométrico"), "Solo se inicia cuando hace falta. El inicio de sesión con huella o cara puede fallar."),
-    svc("TabletInputService", DISABLED, A, "Desactivar el teclado táctil y la escritura a mano", None, "Ya no aparecerá el teclado en pantalla ni el panel de escritura a mano."),
+    svc_laptop("TabletInputService", DISABLED, A, "Desactivar el teclado táctil y la escritura a mano", "Poner en manual el teclado táctil y la escritura a mano", "Ya no aparecerá el teclado en pantalla ni el panel de escritura a mano."),
     svc("SCardSvr", MANUAL, A, "Poner en manual el servicio de tarjetas inteligentes", Some("Desactivar el servicio de tarjetas inteligentes"), "Solo se inicia cuando hace falta. El inicio de sesión con tarjeta inteligente puede fallar."),
     svc("ScDeviceEnum", MANUAL, A, "Poner en manual la detección de lectores de tarjetas", Some("Desactivar la detección de lectores de tarjetas"), "Solo se inicia cuando hace falta. El lector de tarjetas puede no detectarse a tiempo."),
     svc("SCPolicySvc", MANUAL, A, "Poner en manual la política al quitar la tarjeta inteligente", Some("Desactivar la política al quitar la tarjeta inteligente"), "Solo se inicia cuando hace falta. La sesión ya no se bloquea al quitar la tarjeta."),
@@ -117,10 +147,63 @@ pub const SERVICES: &[Service] = &[
     svc("OneSyncSvc", DISABLED, A, "Desactivar la sincronización de correo, contactos y calendario", None, "Las apps de correo y calendario dejan de sincronizar tus cuentas."),
     svc("diagnosticshub.standardcollector.service", DISABLED, A, "Desactivar el recolector de diagnóstico de Visual Studio", None, "Las herramientas de diagnóstico de Visual Studio dejan de recopilar datos."),
     svc("NetBT", DISABLED, A, "Desactivar NetBIOS sobre TCP/IP", None, "Los equipos antiguos de la red dejan de encontrar este por su nombre."),
+    svc("BITS", MANUAL, A, "Poner en manual la transferencia en segundo plano", None, "Windows Update y la Tienda la usan; en manual siguen funcionando. Las descargas se pausan hasta que el servicio arranca."),
+    svc("WpnService", MANUAL, A, "Poner en manual las notificaciones de las apps", None, "Solo se inicia cuando hace falta. Las notificaciones de las apps de la Tienda pueden llegar tarde o no llegar."),
+    svc("FontCache", MANUAL, A, "Poner en manual la caché de fuentes", None, "Solo se inicia cuando hace falta. Los programas pueden abrir un poco más lento la primera vez."),
 ];
 
-/// En modo máximo siguen en Manual: deshabilitarlos rompe la tienda, VPN, Continuidad o la búsqueda.
-pub const KEEP_MANUAL: &[&str] = &["StorSvc", "RasMan", "CDPSvc", "CDPUserSvc", "WSearch"];
+/// Nunca se tocan, en ningún equipo: Bluetooth, cámara, Wi-Fi, audio y energía.
+pub const PROTECTED: &[&str] = &[
+    "bthserv",
+    "BTAGService",
+    "BluetoothUserService",
+    "BthAvctpSvc",
+    "DevicesFlowUserSvc",
+    "FrameServer",
+    "FrameServerMonitor",
+    "WlanSvc",
+    "wcncsvc",
+    "Wcmsvc",
+    "NlaSvc",
+    "Audiosrv",
+    "AudioEndpointBuilder",
+    "Power",
+    "camsvc",
+    "WpnUserService",
+];
+
+/// En portátil nunca bajan de Manual: sensores, biometría, entrada táctil, ubicación, etc.
+pub const LAPTOP_KEEP: &[&str] = &[
+    "SensrSvc",
+    "SensorDataService",
+    "SensorService",
+    "WbioSrvc",
+    "TabletInputService",
+    "lfsvc",
+    "dam",
+    "WiaRpc",
+    "stisvc",
+    "NcbService",
+    "DisplayEnhancementService",
+    "WPDBusEnum",
+    "SCardSvr",
+];
+
+pub const LAPTOP_NOTE: &str =
+    "En portátiles se deja en manual para no afectar sensores, cámara o Windows Hello.";
+
+/// En modo máximo siguen en Manual: deshabilitarlos rompe la tienda, VPN, Continuidad, la búsqueda,
+/// las descargas, las notificaciones o las fuentes.
+pub const KEEP_MANUAL: &[&str] = &[
+    "StorSvc",
+    "RasMan",
+    "CDPSvc",
+    "CDPUserSvc",
+    "WSearch",
+    "BITS",
+    "WpnService",
+    "FontCache",
+];
 
 /// Prefetch ayuda en discos mecánicos; solo se deshabilita si no hay HDD.
 pub const SYSMAIN: Service = svc(
@@ -249,6 +332,32 @@ mod tests {
                 }
             } else {
                 assert!(s.title_max.is_none(), "title_max sobra en {}", s.name);
+            }
+        }
+    }
+
+    #[test]
+    fn protected_services_are_never_offered() {
+        assert!(!PROTECTED.iter().any(|p| p.eq_ignore_ascii_case(SYSMAIN.name)));
+        for p in PROTECTED {
+            assert!(
+                !SERVICES.iter().any(|s| s.name.eq_ignore_ascii_case(p)),
+                "{p} está protegido y aparece en el catálogo"
+            );
+        }
+    }
+
+    #[test]
+    fn laptop_keep_services_that_get_disabled_have_a_manual_title() {
+        for s in SERVICES {
+            let kept = LAPTOP_KEEP.iter().any(|n| n.eq_ignore_ascii_case(s.name));
+            if kept && s.target == DISABLED {
+                let title = s
+                    .title_laptop
+                    .unwrap_or_else(|| panic!("falta title_laptop en {}", s.name));
+                assert!(title.starts_with("Poner en manual"), "{}", s.name);
+            } else {
+                assert!(s.title_laptop.is_none(), "title_laptop sobra en {}", s.name);
             }
         }
     }

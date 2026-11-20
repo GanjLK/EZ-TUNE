@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use serde::Serialize;
+use tauri::Emitter;
 
 use crate::appx;
 use crate::backup;
@@ -35,6 +36,19 @@ pub struct ItemResult {
 pub struct ApplyReport {
     results: Vec<ItemResult>,
     log: Vec<String>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplyProgress {
+    step: &'static str,
+    done: usize,
+    total: usize,
+    label: String,
+}
+
+fn emit_progress(app: &tauri::AppHandle, step: &'static str, done: usize, total: usize, label: &str) {
+    let _ = app.emit("apply-progress", ApplyProgress { step, done, total, label: label.into() });
 }
 
 #[derive(Serialize)]
@@ -109,7 +123,7 @@ pub async fn scan(maximo: bool) -> Result<Vec<Change>, String> {
 }
 
 #[tauri::command]
-pub async fn apply(ids: Vec<String>, maximo: bool) -> Result<ApplyReport, String> {
+pub async fn apply(app: tauri::AppHandle, ids: Vec<String>, maximo: bool) -> Result<ApplyReport, String> {
     blocking(move || {
         let snapshot = Snapshot::capture()?;
         let jobs: Vec<(String, plan::Change)> = plan::build(&snapshot, maximo)
@@ -117,21 +131,27 @@ pub async fn apply(ids: Vec<String>, maximo: bool) -> Result<ApplyReport, String
             .filter(|c| c.pending() && ids.contains(&id(c)))
             .map(|c| (id(&c), c))
             .collect();
+        let total = jobs.len();
 
         let mut log = Vec::new();
         let before = jobs.iter().map(|(_, c)| c.before.clone()).collect();
+        emit_progress(&app, "backup", 0, 0, "");
         match backup::save(before) {
             Ok(path) => log.push(format!("Respaldo guardado en {}", path.display())),
             Err(e) => {
                 log.push(format!("No se pudo guardar el respaldo, no se aplicó nada: {e}"));
+                emit_progress(&app, "done", 0, 0, "");
                 return Ok(ApplyReport { results: Vec::new(), log });
             }
         }
 
+        emit_progress(&app, "restorePoint", 0, 0, "");
         log.push(system::create_restore_point());
         let results = jobs
             .into_iter()
-            .map(|(id, change)| {
+            .enumerate()
+            .map(|(done, (id, change))| {
+                emit_progress(&app, "apply", done, total, &change.title);
                 let (ok, message) = match system::apply(&change.after) {
                     Ok(message) => (true, message),
                     Err(message) => (false, message),
@@ -140,6 +160,7 @@ pub async fn apply(ids: Vec<String>, maximo: bool) -> Result<ApplyReport, String
             })
             .collect();
         log.push("Listo. Reinicia el equipo para que todo surta efecto.".into());
+        emit_progress(&app, "done", 0, 0, "");
         Ok(ApplyReport { results, log })
     })
     .await
@@ -247,4 +268,23 @@ async fn blocking<T: Send + 'static>(
     job: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(job).await.map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn progreso_usa_las_claves_del_contrato() {
+        let apply = ApplyProgress { step: "apply", done: 1, total: 3, label: "Telemetría".into() };
+        let done = ApplyProgress { step: "done", done: 0, total: 0, label: String::new() };
+        assert_eq!(
+            serde_json::to_string(&apply).unwrap(),
+            r#"{"step":"apply","done":1,"total":3,"label":"Telemetría"}"#
+        );
+        assert_eq!(
+            serde_json::to_string(&done).unwrap(),
+            r#"{"step":"done","done":0,"total":0,"label":""}"#
+        );
+    }
 }

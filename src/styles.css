@@ -150,6 +150,30 @@
   }
 }
 
+@keyframes ring-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes step-pulse {
+  from {
+    opacity: 0.55;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+@keyframes halo-breathe {
+  50% {
+    opacity: 0.85;
+    transform: scale(1.08);
+  }
+}
+
 @keyframes app-in {
   from {
     opacity: 0;
@@ -195,6 +219,22 @@
   animation: progress-sweep 1.2s linear infinite;
 }
 
+/* Anillo de aplicación: arco indeterminado, pulso del paso activo y halo. */
+.progress-ring-spin {
+  animation: ring-spin 1.8s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.progress-step-pulse {
+  animation: step-pulse 1.7s var(--ease-out-strong) infinite;
+}
+
+.progress-halo {
+  background: radial-gradient(circle, color-mix(in srgb, var(--brass) 30%, transparent) 0%, transparent 68%);
+  animation: halo-breathe 3.6s ease-in-out infinite;
+}
+
 /* Oculta hasta que el splash se va; así el contenido no aparece antes de tiempo. */
 .app-shell {
   opacity: 0;
@@ -226,6 +266,19 @@
     width: 100%;
     transform: none;
     animation: progress-pulse 1.8s ease-in-out infinite;
+  }
+
+  .progress-ring-spin {
+    display: none;
+  }
+
+  .progress-step-pulse,
+  .progress-halo {
+    animation: none;
+  }
+
+  .progress-halo {
+    opacity: 0.55;
   }
 
   .app-ready .app-shell > aside,

@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 
 export type Group = "services" | "tasks" | "privacy";
 export type Risk = "safe" | "aggressive";
@@ -25,6 +26,17 @@ export interface ItemResult {
 export interface ApplyReport {
   results: ItemResult[];
   log: string[];
+}
+
+export interface ApplyProgress {
+  step: "backup" | "restorePoint" | "apply" | "done";
+  done: number;
+  total: number;
+  label: string;
+}
+
+export function onApplyProgress(callback: (progress: ApplyProgress) => void): Promise<() => void> {
+  return listen<ApplyProgress>("apply-progress", (event) => callback(event.payload));
 }
 
 export interface BackupInfo {

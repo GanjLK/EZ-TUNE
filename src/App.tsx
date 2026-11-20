@@ -5,6 +5,7 @@ import { FolderOpen, RefreshCw } from "lucide-react";
 import { api, type AppPackage, type BackupInfo, type Change, type DeviceInfo, type ItemResult } from "./api";
 import { backupDate, errorText, plural } from "./lib/format";
 import { rememberWelcome, welcomeSeen } from "./lib/onboarding";
+import { dismissSplash } from "./lib/splash";
 import { applyTheme, readTheme, rememberTheme, type ThemePref } from "./lib/theme";
 import type { View } from "./views";
 import { SECTION_META } from "./views";
@@ -118,7 +119,7 @@ export default function App() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    void runScan(true);
+    void runScan(true).finally(dismissSplash);
   }, [runScan]);
 
   const loadApps = useCallback(
@@ -538,7 +539,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <Tooltip.Provider delayDuration={250}>
-        <div className="flex h-screen overflow-hidden bg-canvas">
+        <div className="app-shell flex h-screen overflow-hidden bg-canvas">
           <Sidebar
             view={view}
             onNavigate={setView}

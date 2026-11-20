@@ -144,6 +144,25 @@
   }
 }
 
+@keyframes progress-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@keyframes app-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes app-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 .overlay-motion[data-state="open"] {
   animation: overlay-in 160ms var(--ease-out-strong);
 }
@@ -176,16 +195,42 @@
   animation: progress-sweep 1.2s linear infinite;
 }
 
+/* Oculta hasta que el splash se va; así el contenido no aparece antes de tiempo. */
+.app-shell {
+  opacity: 0;
+}
+
+.app-ready .app-shell {
+  opacity: 1;
+}
+
+.app-ready .app-shell > aside,
+.app-ready .app-shell > main {
+  animation: app-in 320ms var(--ease-out-strong) both;
+}
+
+.app-ready .app-shell > main {
+  animation-delay: 70ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .overlay-motion,
   .panel-host,
   .panel-host .panel-body,
-  .tip-motion,
-  .progress-sweep {
+  .tip-motion {
     animation: none;
   }
 
+  /* Sin barrido, el avance se marca con un pulso de opacidad (solo compositor). */
   .progress-sweep {
-    transform: translateX(60%);
+    width: 100%;
+    transform: none;
+    animation: progress-pulse 1.8s ease-in-out infinite;
+  }
+
+  .app-ready .app-shell > aside,
+  .app-ready .app-shell > main {
+    animation: app-fade 160ms var(--ease-out-strong) both;
+    animation-delay: 0ms;
   }
 }

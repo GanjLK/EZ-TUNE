@@ -6,9 +6,121 @@
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0e1215" />
     <title>Debloat</title>
+    <script>
+      // Mismo criterio que src/lib/theme.ts, pero antes del primer pintado.
+      (function () {
+        var pref = "system";
+        try {
+          pref = localStorage.getItem("debloat-tema") || "system";
+        } catch (e) {}
+        var light =
+          pref === "light" ||
+          (pref !== "dark" && window.matchMedia("(prefers-color-scheme: light)").matches);
+        var root = document.documentElement;
+        root.dataset.theme = light ? "light" : "dark";
+        root.dataset.splash = light ? "light" : "dark";
+        root.style.colorScheme = light ? "light" : "dark";
+      })();
+    </script>
+    <style>
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: grid;
+        place-items: center;
+        background: #0e1215;
+        color: #e8e6e0;
+        font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+        transition: opacity 350ms cubic-bezier(0.23, 1, 0.32, 1);
+      }
+      html[data-splash="light"] #splash {
+        background: #f5f3ee;
+        color: #1d2225;
+      }
+      #splash.splash-out {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .splash-inner {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+      }
+      .splash-name {
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      .splash-name span {
+        color: #d5a65f;
+      }
+      html[data-splash="light"] .splash-name span {
+        color: #75561a;
+      }
+      .splash-bar {
+        width: 132px;
+        height: 2px;
+        overflow: hidden;
+        border-radius: 2px;
+        background: rgb(255 255 255 / 0.14);
+      }
+      html[data-splash="light"] .splash-bar {
+        background: rgb(29 34 37 / 0.14);
+      }
+      .splash-bar span {
+        display: block;
+        width: 45%;
+        height: 100%;
+        border-radius: inherit;
+        background: #d5a65f;
+        animation: splash-sweep 1.4s linear infinite;
+      }
+      html[data-splash="light"] .splash-bar span {
+        background: #75561a;
+      }
+      .splash-note {
+        margin: 0;
+        font-size: 12px;
+        color: #9aa3aa;
+      }
+      html[data-splash="light"] .splash-note {
+        color: #4b5257;
+      }
+      @keyframes splash-sweep {
+        from {
+          transform: translateX(-110%);
+        }
+        to {
+          transform: translateX(330%);
+        }
+      }
+      @keyframes splash-pulse {
+        50% {
+          opacity: 0.4;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #splash {
+          transition-duration: 200ms;
+        }
+        .splash-bar span {
+          width: 100%;
+          animation: splash-pulse 1.8s ease-in-out infinite;
+        }
+      }
+    </style>
   </head>
 
   <body>
+    <div id="splash" role="status">
+      <div class="splash-inner">
+        <div class="splash-name">debloat<span>-rs</span></div>
+        <div class="splash-bar" aria-hidden="true"><span></span></div>
+        <p class="splash-note">Preparando el equipo…</p>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

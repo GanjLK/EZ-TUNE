@@ -1,5 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { motion, useReducedMotion } from "framer-motion";
+import { useEffect, useState } from "react";
 import { Archive, CircleAlert, CircleCheck, CircleX, LoaderCircle, RotateCcw } from "lucide-react";
 import { EASE } from "../lib/motion";
 import { Button } from "./ui";
@@ -28,18 +29,43 @@ interface ProgressOverlayProps {
 }
 
 const RUNNING_TEXT: Record<Progress["kind"], string> = {
-  apply: "Guardando el respaldo y aplicando los cambios. Puede tardar un minuto.",
+  apply: "Guardando respaldo…",
   restore: "Reescribiendo los ajustes guardados. Puede tardar un minuto.",
   remove: "Quitando las apps seleccionadas. Puede tardar un minuto.",
 };
+
+// El respaldo es rápido; el punto de restauración es lo que tarda.
+const APPLY_STAGES = [
+  { at: 3000, text: "Creando punto de restauración (puede tardar hasta un minuto)…" },
+  { at: 60000, text: "Aplicando cambios…" },
+];
+
+function runningText(kind: Progress["kind"], elapsed: number) {
+  if (kind !== "apply") return RUNNING_TEXT[kind];
+  let text = RUNNING_TEXT.apply;
+  for (const stage of APPLY_STAGES) {
+    if (elapsed >= stage.at) text = stage.text;
+  }
+  return text;
+}
 
 export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOverlayProps) {
   const reduce = useReducedMotion();
   const running = progress?.stage === "running";
   const hasErrors = (progress?.summary?.fail ?? 0) > 0;
+  const [elapsed, setElapsed] = useState(0);
+
+  useEffect(() => {
+    if (!running) return;
+    const start = performance.now();
+    setElapsed(0);
+    const timer = window.setInterval(() => setElapsed(performance.now() - start), 1000);
+    return () => window.clearInterval(timer);
+  }, [running, progress?.kind]);
+
   const description = progress
     ? progress.stage === "running"
-      ? RUNNING_TEXT[progress.kind]
+      ? runningText(progress.kind, elapsed)
       : progress.kind === "restore"
         ? "Terminó la restauración. Revisa el registro si algo falló."
         : progress.kind === "remove"
@@ -94,7 +120,10 @@ export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOv
                   <Dialog.Title className="text-[15px] font-semibold leading-snug">
                     {progress?.title}
                   </Dialog.Title>
-                  <Dialog.Description className="mt-1 text-xs leading-relaxed text-muted">
+                  <Dialog.Description
+                    aria-live={running ? "polite" : "off"}
+                    className="mt-1 text-xs leading-relaxed text-muted"
+                  >
                     {description}
                   </Dialog.Description>
                 </div>

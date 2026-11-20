@@ -51,6 +51,14 @@ open_backups_folder(): void
 list_apps(): AppPackage[]
 remove_apps(fullNames: string[]): ItemResult[]        // id = fullName
 device_info(): DeviceInfo
+
+// Evento emitido por `apply` durante el trabajo (app.emit, nombre "apply-progress"):
+interface ApplyProgress {
+  step: "backup" | "restorePoint" | "apply" | "done";
+  done: number;    // en "apply": cambios terminados; en los demás pasos, 0
+  total: number;   // en "apply": cambios a aplicar; en los demás pasos, 0
+  label: string;   // título legible del cambio en curso, o "" fuera de "apply"
+}
 ```
 
 Los structs Rust usan `#[serde(rename_all = "camelCase")]`.

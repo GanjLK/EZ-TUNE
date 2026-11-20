@@ -41,6 +41,8 @@ interface BackupInfo { path: string; name: string; count: number | null; error: 
 
 interface AppPackage { name: string; fullName: string; suggested: boolean }
 
+interface DeviceInfo { laptop: boolean; hasHdd: boolean; summary: string } // summary: "Portátil con SSD", etc.
+
 scan(maximo: boolean): Change[]
 apply(ids: string[], maximo: boolean): ApplyReport   // vuelve a leer el estado, guarda respaldo (si falla, no aplica nada), crea punto de restauración y aplica solo esos ids
 list_backups(): BackupInfo[]
@@ -48,9 +50,16 @@ restore(path: string): string[]                       // líneas de registro
 open_backups_folder(): void
 list_apps(): AppPackage[]
 remove_apps(fullNames: string[]): ItemResult[]        // id = fullName
+device_info(): DeviceInfo
 ```
 
 Los structs Rust usan `#[serde(rename_all = "camelCase")]`.
+
+## Torres y portátiles
+
+- Portátil = hay batería (`Win32_Battery`) o `Win32_SystemEnclosure.ChassisTypes` es de portátil (8, 9, 10, 14, 30, 31, 32). Si no se puede consultar, se asume portátil (lo más prudente).
+- Nunca se tocan, en ningún equipo: Bluetooth, cámara, Wi-Fi, audio y energía. Hay una lista `PROTECTED` en `catalog.rs` y una prueba que falla si el catálogo incluye alguno.
+- En portátil, los servicios de `LAPTOP_KEEP` (sensores, biometría/Windows Hello, entrada táctil, ubicación, `dam`, etc.) nunca bajan de Manual, ni siquiera en modo máximo; la descripción del cambio lo dice.
 
 ## Frontend (`src/`)
 

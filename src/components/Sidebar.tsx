@@ -3,16 +3,20 @@ import {
   Archive,
   CalendarClock,
   CircleHelp,
+  Laptop,
   Lock,
+  Monitor,
   Package,
   ShieldCheck,
   SlidersHorizontal,
 } from "lucide-react";
 import type { ComponentType } from "react";
+import type { DeviceInfo } from "../api";
 import { EASE } from "../lib/motion";
 import type { ThemePref } from "../lib/theme";
 import { SECTION_META, type View } from "../views";
 import { ThemeSelect } from "./ThemeSelect";
+import { Tip } from "./ui";
 
 const ITEMS: { view: View; icon: ComponentType<{ className?: string }> }[] = [
   { view: "services", icon: SlidersHorizontal },
@@ -29,9 +33,10 @@ interface SidebarProps {
   theme: ThemePref;
   onTheme: (pref: ThemePref) => void;
   onHelp: () => void;
+  device: DeviceInfo | null | undefined; // undefined = cargando, null = no se pudo detectar
 }
 
-export function Sidebar({ view, onNavigate, counts, theme, onTheme, onHelp }: SidebarProps) {
+export function Sidebar({ view, onNavigate, counts, theme, onTheme, onHelp, device }: SidebarProps) {
   return (
     <aside className="flex w-[228px] shrink-0 flex-col border-r border-line bg-rail">
       <div className="flex h-16 items-center gap-2.5 px-4">
@@ -41,6 +46,33 @@ export function Sidebar({ view, onNavigate, counts, theme, onTheme, onHelp }: Si
           <div className="mt-1 text-[11px] leading-none text-dim">Ajustes de Windows</div>
         </div>
       </div>
+
+      {device === undefined ? (
+        <div
+          aria-hidden="true"
+          className="mx-4 mb-2 h-3 w-24 animate-pulse rounded-sm bg-line motion-reduce:animate-none"
+        />
+      ) : device ? (
+        <Tip
+          content={
+            device.laptop
+              ? "Bluetooth, cámara, Wi-Fi, sensores y Windows Hello no se desactivan en este equipo."
+              : "Bluetooth, cámara, Wi-Fi y audio nunca se desactivan."
+          }
+        >
+          <span
+            tabIndex={0}
+            className="mx-4 mb-2 flex w-fit cursor-help items-center gap-1.5 rounded-[4px] py-0.5 text-[11px] leading-none text-dim"
+          >
+            {device.laptop ? (
+              <Laptop className="size-3.5 shrink-0" />
+            ) : (
+              <Monitor className="size-3.5 shrink-0" />
+            )}
+            {device.summary}
+          </span>
+        </Tip>
+      ) : null}
 
       <nav aria-label="Secciones" className="flex-1 px-2 py-3">
         <ul className="space-y-0.5">

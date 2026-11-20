@@ -58,6 +58,11 @@ export function WelcomeDialog({ open, onClose }: WelcomeDialogProps) {
                 ))}
               </ol>
 
+              <p className="mt-4 text-xs leading-relaxed text-muted">
+                Debloat detecta si el equipo es torre o portátil y protege lo que ese equipo
+                necesita, como Wi-Fi, cámara o Bluetooth.
+              </p>
+
               <div className="mt-5 flex justify-end">
                 <Dialog.Close asChild>
                   <Button variant="primary" size="sm">

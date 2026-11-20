@@ -40,6 +40,12 @@ export interface AppPackage {
   suggested: boolean;
 }
 
+export interface DeviceInfo {
+  laptop: boolean;
+  hasHdd: boolean;
+  summary: string;
+}
+
 export const api = {
   scan: (maximo: boolean) => invoke<Change[]>("scan", { maximo }),
   apply: (ids: string[], maximo: boolean) => invoke<ApplyReport>("apply", { ids, maximo }),
@@ -48,4 +54,5 @@ export const api = {
   openBackupsFolder: () => invoke<void>("open_backups_folder"),
   listApps: () => invoke<AppPackage[]>("list_apps"),
   removeApps: (fullNames: string[]) => invoke<ItemResult[]>("remove_apps", { fullNames }),
+  deviceInfo: () => invoke<DeviceInfo>("device_info"),
 };

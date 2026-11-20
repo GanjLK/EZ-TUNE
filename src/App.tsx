@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig } from "framer-motion";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { FolderOpen, RefreshCw } from "lucide-react";
-import { api, type AppPackage, type BackupInfo, type Change, type ItemResult } from "./api";
+import { api, type AppPackage, type BackupInfo, type Change, type DeviceInfo, type ItemResult } from "./api";
 import { backupDate, errorText, plural } from "./lib/format";
 import { rememberWelcome, welcomeSeen } from "./lib/onboarding";
 import { applyTheme, readTheme, rememberTheme, type ThemePref } from "./lib/theme";
@@ -46,6 +46,7 @@ export default function App() {
   const [progress, setProgress] = useState<Progress | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [welcome, setWelcome] = useState(() => !welcomeSeen());
+  const [device, setDevice] = useState<DeviceInfo | null | undefined>(undefined);
   const toastSeq = useRef(0);
 
   const locked = operation !== null;
@@ -62,6 +63,11 @@ export default function App() {
     media.addEventListener("change", onChange);
     return () => media.removeEventListener("change", onChange);
   }, [theme]);
+
+  useEffect(() => {
+    // null deja la barra sin la línea: si falla la detección no hay error visible.
+    void api.deviceInfo().then(setDevice, () => setDevice(null));
+  }, []);
 
   function changeTheme(pref: ThemePref) {
     rememberTheme(pref);
@@ -540,6 +546,7 @@ export default function App() {
             theme={theme}
             onTheme={changeTheme}
             onHelp={() => setWelcome(true)}
+            device={device}
           />
 
           <main className="flex min-w-0 flex-1 flex-col">

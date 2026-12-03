@@ -145,7 +145,7 @@ fn try_winget(already_installed: bool, log: &mut Vec<String>) -> bool {
 fn install_from_github(log: &mut Vec<String>) -> Result<(), String> {
     let arch_suffix = if cfg!(target_arch = "x86") { "installer_x86.exe" } else { "installer_x64.exe" };
     let query = format!(
-        "$rel = Invoke-RestMethod -Uri '{RELEASES_API}' -Headers @{{ 'User-Agent' = 'debloat-rs' }}; \
+        "$rel = Invoke-RestMethod -Uri '{RELEASES_API}' -Headers @{{ 'User-Agent' = 'ez-tune' }}; \
          $asset = $rel.assets | Where-Object {{ $_.name -like '*{arch_suffix}' }} | Select-Object -First 1; \
          if (-not $asset) {{ throw 'No se encontró instalador oficial para esta arquitectura.' }}; \
          \"$($rel.tag_name)|$($asset.browser_download_url)\""
@@ -162,9 +162,9 @@ fn install_from_github(log: &mut Vec<String>) -> Result<(), String> {
 
     log.push(format!("Descargando Ungoogled Chromium {tag} desde GitHub Releases…"));
     let run_script = format!(
-        "$tmp = Join-Path $env:TEMP 'debloat-ungoogled-chromium-installer.exe'; \
+        "$tmp = Join-Path $env:TEMP 'ez-tune-ungoogled-chromium-installer.exe'; \
          try {{ \
-           Invoke-WebRequest -Uri '{}' -OutFile $tmp -Headers @{{ 'User-Agent' = 'debloat-rs' }}; \
+           Invoke-WebRequest -Uri '{}' -OutFile $tmp -Headers @{{ 'User-Agent' = 'ez-tune' }}; \
            $p = Start-Process -FilePath $tmp -ArgumentList '--system-level' -Wait -PassThru; \
            \"EXIT:$($p.ExitCode)\" \
          }} finally {{ \

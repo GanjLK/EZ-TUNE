@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-labelledby="flow-title flow-desc">
-  <title id="flow-title">Flujo de debloat-rs</title>
+  <title id="flow-title">Flujo de EZ-Tune</title>
   <desc id="flow-desc">Cinco pasos en orden: escanear, elegir, respaldar con punto de restauración, aplicar y restaurar si algo falla.</desc>
 
   <rect width="1200" height="340" rx="14" fill="#0b0c0e"/>

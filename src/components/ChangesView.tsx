@@ -246,7 +246,7 @@ export function ChangesView({
               <EmptyState
                 icon={<CircleCheck className="size-4" />}
                 title={`Nada pendiente en ${section.toLowerCase()}`}
-                description="Windows ya está como lo deja Debloat. Vuelve a escanear si cambiaste algo en el sistema."
+                description="Windows ya está como lo deja EZ-Tune. Vuelve a escanear si cambiaste algo en el sistema."
                 action={
                   <Button variant="outline" size="sm" onClick={onRescan} disabled={locked}>
                     <RefreshCw className={`size-3.5 ${scanning ? "animate-spin" : ""}`} />

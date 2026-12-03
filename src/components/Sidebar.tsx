@@ -53,7 +53,7 @@ export function Sidebar({
         <TireMark className="size-8 shrink-0" spinning={busy} interactive={!busy} />
         <div className="min-w-0">
           <div className="font-[family-name:var(--font-display)] text-[15px] font-bold leading-none tracking-[-0.02em]">
-            Debloat
+            EZ<span className="text-accent-text">-Tune</span>
           </div>
           <div className="mt-1 text-[11px] leading-none text-dim">Ajustes de Windows</div>
         </div>

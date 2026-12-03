@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/img/banner.svg" width="100%" alt="debloat-rs: optimización de Windows en Rust y Tauri 2 con vista previa, respaldos, eliminación de Edge e instalación de Ungoogled Chromium">
+  <img src="docs/img/banner.svg" width="100%" alt="EZ-Tune: optimización de Windows en Rust y Tauri 2 con vista previa, respaldos, eliminación de Edge e instalación de Ungoogled Chromium">
 </p>
 
-**Aplicación de escritorio para limpiar y ajustar Windows 10/11 sin scripts opacos.** `debloat-rs` lee el estado real del equipo, muestra el valor actual y el propuesto de cada ajuste y aplica solo lo que selecciones tras guardar un respaldo completo.
+**Aplicación de escritorio para limpiar y ajustar Windows 10/11 sin scripts opacos.** `EZ-Tune` lee el estado real del equipo, muestra el valor actual y el propuesto de cada ajuste y aplica solo lo que selecciones tras guardar un respaldo completo.
 
 Está construida en **Rust + Tauri 2** y **React + TypeScript**, corre elevada como administrador en español y se encuentra en desarrollo activo.
 
@@ -35,7 +35,7 @@ Está construida en **Rust + Tauri 2** y **React + TypeScript**, corre elevada c
 </p>
 
 1. **Escanear no modifica el sistema**: consulta servicios, tareas, registro, tipo de equipo y discos para mostrar únicamente lo que existe en tu Windows.
-2. **Respaldo obligatorio**: antes de aplicar cambios o quitar Edge, guarda un archivo JSON en `%LOCALAPPDATA%\debloat-rs\respaldos`. Si el respaldo falla, no aplica nada.
+2. **Respaldo obligatorio**: antes de aplicar cambios o quitar Edge, guarda un archivo JSON en `%LOCALAPPDATA%\EZ-Tune\respaldos`. Si el respaldo falla, no aplica nada.
 3. **Punto de restauración**: intenta crear un punto con `Checkpoint-Computer` (con límite de tiempo de 60 s para no quedar colgado si Protección del sistema está desactivada o limitada a 24 h).
 
 ---
@@ -65,7 +65,7 @@ Está construida en **Rust + Tauri 2** y **React + TypeScript**, corre elevada c
 
 ## Comparación con otras herramientas
 
-`debloat-rs` prioriza cambios acotados y legibles sobre un Windows ya instalado, frente a playbooks destructivos o scripts de terminal:
+`EZ-Tune` prioriza cambios acotados y legibles sobre un Windows ya instalado, frente a playbooks destructivos o scripts de terminal:
 
 | Herramienta | Enfoque | Cuándo conviene |
 |---|---|---|
@@ -102,7 +102,7 @@ npm install
 npx tauri dev
 ```
 
-- **Compilar ejecutable release** (deja el binario en `src-tauri\target\release\debloat.exe`):
+- **Compilar ejecutable release** (deja el binario en `src-tauri\target\release\ez-tune.exe`):
 
 ```powershell
 npx tauri build --no-bundle
@@ -152,4 +152,4 @@ debloat-rs/
 
 ## Aviso
 
-`debloat-rs` modifica servicios, tareas programadas, claves del registro y paquetes de aplicaciones con privilegios de administrador. Aunque guarda un respaldo automático e intenta crear un punto de restauración antes de modificar el sistema, revisa cada cambio antes de aplicarlo y úsalo bajo tu propia responsabilidad.
+`EZ-Tune` modifica servicios, tareas programadas, claves del registro y paquetes de aplicaciones con privilegios de administrador. Aunque guarda un respaldo automático e intenta crear un punto de restauración antes de modificar el sistema, revisa cada cambio antes de aplicarlo y úsalo bajo tu propia responsabilidad.

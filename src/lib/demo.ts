@@ -74,9 +74,9 @@ const APPS: AppPackage[] = [
 ];
 
 const BACKUPS: BackupInfo[] = [
-  { path: "C:\\Users\\Giovanny\\AppData\\Local\\debloat-rs\\respaldos\\respaldo-20261119-094512.json", name: "respaldo-20261119-094512.json", count: 34, error: null },
-  { path: "C:\\Users\\Giovanny\\AppData\\Local\\debloat-rs\\respaldos\\respaldo-20261117-211048.json", name: "respaldo-20261117-211048.json", count: 32, error: null },
-  { path: "C:\\Users\\Giovanny\\AppData\\Local\\debloat-rs\\respaldos\\respaldo-20261112-180307.json", name: "respaldo-20261112-180307.json", count: 29, error: null },
+  { path: "C:\\Users\\Giovanny\\AppData\\Local\\EZ-Tune\\respaldos\\respaldo-20261119-094512.json", name: "respaldo-20261119-094512.json", count: 34, error: null },
+  { path: "C:\\Users\\Giovanny\\AppData\\Local\\EZ-Tune\\respaldos\\respaldo-20261117-211048.json", name: "respaldo-20261117-211048.json", count: 32, error: null },
+  { path: "C:\\Users\\Giovanny\\AppData\\Local\\EZ-Tune\\respaldos\\respaldo-20261112-180307.json", name: "respaldo-20261112-180307.json", count: 29, error: null },
 ];
 
 const DEVICE: DeviceInfo = { laptop: false, hasHdd: false, summary: "Torre con SSD" };

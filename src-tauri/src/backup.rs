@@ -12,7 +12,7 @@ pub struct Backup {
 
 pub fn dir() -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from);
-    base.join("debloat-rs").join("respaldos")
+    base.join("EZ-Tune").join("respaldos")
 }
 
 /// Se guarda antes de tocar nada: si falla, no se aplica ningún cambio.

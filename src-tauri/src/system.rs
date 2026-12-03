@@ -189,7 +189,7 @@ pub fn installed_ram_kb() -> u32 {
 /// Devuelve un texto para el registro de actividad; nunca bloquea la aplicación de cambios.
 pub fn create_restore_point() -> String {
     let script = "$a = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue).Count; \
-        Checkpoint-Computer -Description 'Antes de debloat-rs' -RestorePointType MODIFY_SETTINGS; \
+        Checkpoint-Computer -Description 'Antes de EZ-Tune' -RestorePointType MODIFY_SETTINGS; \
         if (@(Get-ComputerRestorePoint).Count -gt $a) { 'creado' } else { 'omitido' }";
     match powershell_within(script, RESTORE_POINT_TIMEOUT).as_deref() {
         Ok("creado") => "Punto de restauración creado.".into(),

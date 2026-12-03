@@ -1,4 +1,4 @@
-# debloat-rs
+# EZ-Tune
 
 App de escritorio para gestionar el debloat de Windows: servicios, tareas programadas, políticas de privacidad, apps Appx y respaldos. Corre elevada como administrador. Tauri 2: backend Rust en `src-tauri/`, interfaz React en `src/`.
 
@@ -7,7 +7,7 @@ App de escritorio para gestionar el debloat de Windows: servicios, tareas progra
 - `catalog.rs`: datos (servicios, tareas, claves). Sin lógica.
 - `system.rs`: todo lo que toca Windows (registro, `sc.exe`, `schtasks`, PowerShell). Cualquier comando de PowerShell pasa por `system::powershell`.
 - `plan.rs`: arma la lista de cambios a partir del estado actual. Tiene pruebas.
-- `backup.rs`: respaldos JSON en `%LOCALAPPDATA%\debloat-rs\respaldos`.
+- `backup.rs`: respaldos JSON en `%LOCALAPPDATA%\EZ-Tune\respaldos`.
 - `appx.rs`: listar y quitar apps Appx (sin interfaz).
 - `commands.rs`: los comandos Tauri del contrato de abajo. Solo adaptan tipos; la lógica vive en los módulos anteriores.
 - `main.rs`: si no es admin, se relanza con UAC (`system::relaunch_as_admin`) antes de arrancar Tauri.
@@ -89,4 +89,4 @@ React + TypeScript + Vite + Tailwind CSS. Componentes accesibles con Radix UI, a
 
 ## Compilar
 
-Toolchain `stable-x86_64-pc-windows-msvc`. Backend: `cargo test` y `cargo clippy --tests` dentro de `src-tauri/`. App: `npm install`, `npm run build` y `npx tauri build --no-bundle` → `src-tauri/target/release/debloat.exe`.
+Toolchain `stable-x86_64-pc-windows-msvc`. Backend: `cargo test` y `cargo clippy --tests` dentro de `src-tauri/`. App: `npm install`, `npm run build` y `npx tauri build --no-bundle` → `src-tauri/target/release/ez-tune.exe`.

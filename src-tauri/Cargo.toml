@@ -1,7 +1,7 @@
 [package]
-name = "debloat"
+name = "ez-tune"
 version = "0.1.0"
-description = "Debloat de Windows"
+description = "EZ-Tune: puesta a punto y optimización de Windows"
 edition = "2024"
 
 [build-dependencies]

@@ -35,7 +35,7 @@ export function WelcomeDialog({ open, onClose }: WelcomeDialogProps) {
           <div className="panel-host pointer-events-none fixed inset-0 z-50 grid place-items-center overflow-y-auto p-6">
             <div className="panel-body pointer-events-auto w-full max-w-md rounded-[10px] border border-line bg-raised p-5 shadow-2xl">
               <Dialog.Title className="font-[family-name:var(--font-display)] text-[15px] font-bold leading-snug">
-                Cómo funciona Debloat
+                Cómo funciona EZ-Tune
               </Dialog.Title>
               <Dialog.Description className="mt-1.5 text-[13px] leading-relaxed text-muted">
                 Tres pasos y ya. No se aplica nada sin que lo confirmes.
@@ -59,7 +59,7 @@ export function WelcomeDialog({ open, onClose }: WelcomeDialogProps) {
               </ol>
 
               <p className="mt-4 text-xs leading-relaxed text-muted">
-                Debloat detecta si el equipo es torre o portátil y protege lo que ese equipo
+                EZ-Tune detecta si el equipo es torre o portátil y protege lo que ese equipo
                 necesita, como Wi-Fi, cámara o Bluetooth.
               </p>
 

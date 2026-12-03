@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-labelledby="banner-title banner-desc">
-  <title id="banner-title">debloat-rs</title>
+  <title id="banner-title">EZ-Tune</title>
   <desc id="banner-desc">Aplicación de escritorio en Rust y Tauri 2 para optimizar Windows con vista previa, respaldos, eliminación de Edge e instalación de Ungoogled Chromium.</desc>
 
   <rect width="1200" height="340" rx="14" fill="#0b0c0e"/>
@@ -26,7 +26,7 @@
 
   <g id="title-block">
     <text x="142" y="64" font-family="ui-monospace, 'Cascadia Mono', Consolas, monospace" font-size="18" fill="#ff6b74">Windows 10/11 · Rust + Tauri 2</text>
-    <text x="140" y="122" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="66" font-weight="700" letter-spacing="-2" fill="#f2f1ee">debloat<tspan fill="#ff6b74">-rs</tspan></text>
+    <text x="140" y="122" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="66" font-weight="700" letter-spacing="-2" fill="#f2f1ee">EZ<tspan fill="#ff6b74">-Tune</tspan></text>
     <text x="48" y="176" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="24" fill="#a4acb6">Menos fondo en Windows, con respaldo y vuelta atrás.</text>
 
     <line x1="48" y1="214" x2="596" y2="214" stroke="#272c33" stroke-width="1"/>

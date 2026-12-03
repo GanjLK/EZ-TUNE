@@ -1,6 +1,6 @@
 [package]
 name = "ez-tune"
-version = "0.1.0"
+version = "0.3.0"
 description = "EZ-Tune: puesta a punto y optimización de Windows"
 edition = "2024"
 

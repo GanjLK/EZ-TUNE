@@ -6,6 +6,8 @@ use tauri::Emitter;
 use crate::appx;
 use crate::backup;
 use crate::catalog::Risk;
+use crate::chromium;
+use crate::edge;
 use crate::plan::{self, Group, Snapshot};
 use crate::system;
 
@@ -74,6 +76,22 @@ pub struct DeviceInfo {
     laptop: bool,
     has_hdd: bool,
     summary: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EdgeStatus {
+    installed: bool,
+    version: Option<String>,
+    blocked: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChromiumStatus {
+    installed: bool,
+    version: Option<String>,
+    path: Option<String>,
 }
 
 impl Change {
@@ -264,6 +282,42 @@ pub async fn device_info() -> Result<DeviceInfo, String> {
     .await
 }
 
+#[tauri::command]
+pub async fn edge_status() -> Result<EdgeStatus, String> {
+    blocking(|| {
+        let status = edge::status();
+        Ok(EdgeStatus {
+            installed: status.installed,
+            version: status.version,
+            blocked: status.blocked,
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn remove_edge() -> Result<Vec<String>, String> {
+    blocking(edge::remove).await
+}
+
+#[tauri::command]
+pub async fn chromium_status() -> Result<ChromiumStatus, String> {
+    blocking(|| {
+        let status = chromium::status();
+        Ok(ChromiumStatus {
+            installed: status.installed,
+            version: status.version,
+            path: status.path,
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn install_chromium() -> Result<Vec<String>, String> {
+    blocking(chromium::install).await
+}
+
 async fn blocking<T: Send + 'static>(
     job: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
@@ -285,6 +339,28 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&done).unwrap(),
             r#"{"step":"done","done":0,"total":0,"label":""}"#
+        );
+    }
+
+    #[test]
+    fn edge_status_usa_camel_case() {
+        let status = EdgeStatus { installed: true, version: Some("131.0".into()), blocked: false };
+        assert_eq!(
+            serde_json::to_string(&status).unwrap(),
+            r#"{"installed":true,"version":"131.0","blocked":false}"#
+        );
+    }
+
+    #[test]
+    fn chromium_status_usa_camel_case() {
+        let status = ChromiumStatus {
+            installed: true,
+            version: Some("131.0".into()),
+            path: Some(r"C:\Program Files\Chromium\Application\chrome.exe".into()),
+        };
+        assert_eq!(
+            serde_json::to_string(&status).unwrap(),
+            r#"{"installed":true,"version":"131.0","path":"C:\\Program Files\\Chromium\\Application\\chrome.exe"}"#
         );
     }
 }

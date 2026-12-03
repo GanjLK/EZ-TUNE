@@ -33,8 +33,8 @@ export function WelcomeDialog({ open, onClose }: WelcomeDialogProps) {
         <Dialog.Overlay className="overlay-motion fixed inset-0 z-50 bg-[color:var(--scrim)] backdrop-blur-[2px]" />
         <Dialog.Content asChild>
           <div className="panel-host pointer-events-none fixed inset-0 z-50 grid place-items-center overflow-y-auto p-6">
-            <div className="panel-body pointer-events-auto w-full max-w-md rounded-xl border border-line bg-raised p-5 shadow-2xl">
-              <Dialog.Title className="text-[15px] font-semibold leading-snug">
+            <div className="panel-body pointer-events-auto w-full max-w-md rounded-[10px] border border-line bg-raised p-5 shadow-2xl">
+              <Dialog.Title className="font-[family-name:var(--font-display)] text-[15px] font-bold leading-snug">
                 Cómo funciona Debloat
               </Dialog.Title>
               <Dialog.Description className="mt-1.5 text-[13px] leading-relaxed text-muted">
@@ -46,7 +46,7 @@ export function WelcomeDialog({ open, onClose }: WelcomeDialogProps) {
                   <li key={step.title} className="flex gap-3">
                     <span
                       aria-hidden="true"
-                      className="mt-px grid size-5 shrink-0 place-items-center rounded-full border border-brass/30 bg-brass/10 font-mono text-[11px] leading-none text-brass"
+                      className="mt-px grid size-5 shrink-0 place-items-center rounded-full border border-accent/35 bg-accent/12 font-mono text-[11px] leading-none text-accent-text"
                     >
                       {index + 1}
                     </span>

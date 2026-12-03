@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import type { Change, Group, ItemResult, Risk } from "../api";
 import { normalize } from "../lib/format";
-import { EASE, layoutTransition } from "../lib/motion";
+import { EASE } from "../lib/motion";
 import { SECTION_META } from "../views";
 import { ListSkeleton } from "./Skeletons";
 import { EmptyState, ErrorBanner } from "./States";
@@ -126,7 +126,7 @@ export function ChangesView({
             onChange={(event) => setQuery(event.target.value)}
             disabled={locked}
             placeholder="Buscar"
-            className="h-8 w-full rounded-md border border-line-strong bg-surface pl-8 pr-2.5 text-xs text-ink placeholder:text-dim transition-colors focus:border-brass/50 disabled:opacity-40"
+            className="h-8 w-full rounded-[6px] border border-line-strong bg-surface pl-8 pr-2.5 text-xs text-ink placeholder:text-dim transition-colors focus:border-accent/60 disabled:opacity-40"
           />
         </div>
 
@@ -135,22 +135,31 @@ export function ChangesView({
           aria-label="Filtrar por riesgo"
           className="flex items-center gap-0.5 rounded-md border border-line bg-surface p-0.5"
         >
-          {RISK_OPTIONS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={risk === option.value}
-              disabled={locked}
-              onClick={() => setRisk(option.value)}
-              className={`h-7 rounded-[4px] px-2.5 text-[12px] transition-colors duration-150 disabled:opacity-40 ${
-                risk === option.value
-                  ? "bg-raised text-ink"
-                  : "text-muted hover:text-ink"
-              }`}
-            >
-              {option.label}
-            </button>
-          ))}
+          {RISK_OPTIONS.map((option) => {
+            const active = risk === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={active}
+                disabled={locked}
+                onClick={() => setRisk(option.value)}
+                className={`relative h-7 rounded-[4px] px-2.5 text-[12px] transition-colors duration-150 disabled:opacity-40 ${
+                  active ? "text-ink" : "text-muted hover:text-ink"
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="risk-filter-active"
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-[4px] bg-raised"
+                    transition={{ type: "spring", stiffness: 520, damping: 38 }}
+                  />
+                )}
+                <span className="relative z-10">{option.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {group === "services" && (
@@ -164,9 +173,9 @@ export function ChangesView({
               onCheckedChange={onMaximo}
               disabled={locked}
               aria-label="Modo máximo"
-              className="relative h-5 w-9 rounded-full border border-line-strong bg-raised transition-colors duration-150 data-[state=checked]:border-brass/60 data-[state=checked]:bg-brass/25 disabled:opacity-40"
+              className="relative h-5 w-9 rounded-full border border-line-strong bg-raised transition-colors duration-150 data-[state=checked]:border-accent/70 data-[state=checked]:bg-accent/25 disabled:opacity-40"
             >
-              <Switch.Thumb className="block size-3.5 translate-x-0.5 rounded-full bg-muted transition-transform duration-150 data-[state=checked]:translate-x-[18px] data-[state=checked]:bg-brass" />
+              <Switch.Thumb className="block size-3.5 translate-x-0.5 rounded-full bg-muted transition-transform duration-150 data-[state=checked]:translate-x-[18px] data-[state=checked]:bg-accent" />
             </Switch.Root>
             <p className="max-w-64 text-[11px] leading-snug text-dim">
               Lo que iría a manual se deshabilita del todo; es más ligero, pero algunas funciones dejan de
@@ -314,7 +323,7 @@ function ChangeRow({
   onToggle: (id: string, checked: boolean) => void;
 }) {
   const reduce = useReducedMotion();
-  const delay = reduce ? 0 : Math.min(index * 0.015, 0.3);
+  const delay = reduce || index >= 10 ? 0 : index * 0.018;
   const id = `pick-${change.id}`;
   // Sin title/description desde el backend, el nombre técnico hace de título.
   const title = change.title?.trim() || change.label;
@@ -337,13 +346,11 @@ function ChangeRow({
 
   return (
     <motion.li
-      layout="position"
-      initial={{ opacity: 0, y: 4 }}
-      animate={{ opacity: 1, y: 0, transition: { duration: 0.18, ease: EASE, delay } }}
-      transition={{ layout: layoutTransition }}
+      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0, transition: { duration: 0.16, ease: EASE, delay } }}
       className={`flex items-start gap-3 border-b border-line/70 py-2.5 pr-2 transition-colors ${
         change.pending ? "hover:bg-surface/50" : ""
-      } ${checked ? "bg-brass/[0.05]" : ""}`}
+      } ${checked ? "bg-accent/[0.06]" : ""}`}
     >
       <div className="grid size-7 shrink-0 place-items-center">
         <Checkbox
@@ -399,7 +406,7 @@ function ChangeRow({
         {result && (
           <div
             className={`mt-1 flex items-start gap-1.5 text-[11px] leading-snug ${
-              result.ok ? "text-safe" : "text-risk"
+              result.ok ? "text-safe" : "text-danger"
             }`}
             title={result.message}
           >

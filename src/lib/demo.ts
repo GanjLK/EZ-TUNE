@@ -4,7 +4,9 @@ import type {
   ApplyReport,
   BackupInfo,
   Change,
+  ChromiumStatus,
   DeviceInfo,
+  EdgeStatus,
   ItemResult,
 } from "../api";
 
@@ -79,6 +81,18 @@ const BACKUPS: BackupInfo[] = [
 
 const DEVICE: DeviceInfo = { laptop: false, hasHdd: false, summary: "Torre con SSD" };
 
+let edgeState: EdgeStatus = {
+  installed: true,
+  version: "131.0.2903.86",
+  blocked: false,
+};
+
+let chromiumState: ChromiumStatus = {
+  installed: false,
+  version: null,
+  path: null,
+};
+
 const RESTORE_LOG = [
   "Restaurado: servicios y tareas de Windows.",
   "Restaurado: políticas de privacidad.",
@@ -145,5 +159,39 @@ export const demo = {
   removeApps: async (fullNames: string[]) =>
     fullNames.map((fullName) => ({ id: fullName, ok: true, message: "Quitada" })),
   deviceInfo: async () => DEVICE,
+  edgeStatus: async () => ({ ...edgeState }),
+  removeEdge: async () => {
+    await pause(900);
+    const wasInstalled = edgeState.installed;
+    const prevVersion = edgeState.version ?? "131.0.2903.86";
+    edgeState = { installed: false, version: null, blocked: true };
+    return [
+      `Respaldo guardado: ${BACKUPS[0].name}`,
+      ...(wasInstalled
+        ? [
+            `Desinstalador de Edge ${prevVersion} ejecutado (código 19).`,
+            "Servicio edgeupdate deshabilitado.",
+            "Servicio edgeupdatem deshabilitado.",
+            "Servicio MicrosoftEdgeElevationService deshabilitado.",
+          ]
+        : []),
+      "Bloqueo aplicado: DoNotUpdateToEdgeWithChromium = 1.",
+      "Bloqueo aplicado: Install{56EB18F8-B008-4CBD-B6D2-8C97FE7E9062} = 0.",
+      "Microsoft Edge eliminado y reinstalación bloqueada. WebView2 sigue intacto.",
+    ];
+  },
+  chromiumStatus: async () => ({ ...chromiumState }),
+  installChromium: async () => {
+    await pause(900);
+    chromiumState = {
+      installed: true,
+      version: "131.0.6778.108",
+      path: "C:\\Program Files\\Chromium\\Application\\chrome.exe",
+    };
+    return [
+      "winget: Ungoogled Chromium instalado correctamente.",
+      "Ungoogled Chromium listo (131.0.6778.108).",
+    ];
+  },
   onProgress,
 };

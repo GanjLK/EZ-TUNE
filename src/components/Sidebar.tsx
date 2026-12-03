@@ -16,7 +16,7 @@ import { EASE } from "../lib/motion";
 import type { ThemePref } from "../lib/theme";
 import { SECTION_META, type View } from "../views";
 import { ThemeSelect } from "./ThemeSelect";
-import { Tip } from "./ui";
+import { Tip, TireMark } from "./ui";
 
 const ITEMS: { view: View; icon: ComponentType<{ className?: string }> }[] = [
   { view: "services", icon: SlidersHorizontal },
@@ -34,15 +34,27 @@ interface SidebarProps {
   onTheme: (pref: ThemePref) => void;
   onHelp: () => void;
   device: DeviceInfo | null | undefined; // undefined = cargando, null = no se pudo detectar
+  busy?: boolean;
 }
 
-export function Sidebar({ view, onNavigate, counts, theme, onTheme, onHelp, device }: SidebarProps) {
+export function Sidebar({
+  view,
+  onNavigate,
+  counts,
+  theme,
+  onTheme,
+  onHelp,
+  device,
+  busy = false,
+}: SidebarProps) {
   return (
     <aside className="flex w-[228px] shrink-0 flex-col border-r border-line bg-rail">
       <div className="flex h-16 items-center gap-2.5 px-4">
-        <LogoMark />
+        <TireMark className="size-8 shrink-0" spinning={busy} interactive={!busy} />
         <div className="min-w-0">
-          <div className="text-[15px] font-semibold leading-none tracking-tight">Debloat</div>
+          <div className="font-[family-name:var(--font-display)] text-[15px] font-bold leading-none tracking-[-0.02em]">
+            Debloat
+          </div>
           <div className="mt-1 text-[11px] leading-none text-dim">Ajustes de Windows</div>
         </div>
       </div>
@@ -85,18 +97,23 @@ export function Sidebar({ view, onNavigate, counts, theme, onTheme, onHelp, devi
                   type="button"
                   onClick={() => onNavigate(item)}
                   aria-current={active ? "page" : undefined}
-                  className={`relative flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-[13px] transition-colors duration-150 ${
-                    active ? "text-ink" : "text-muted hover:bg-raised/60 hover:text-ink"
+                  className={`relative flex h-9 w-full items-center gap-2.5 overflow-hidden rounded-[6px] px-2.5 text-[13px] transition-colors duration-150 ${
+                    active ? "font-medium text-ink" : "text-muted hover:bg-raised/60 hover:text-ink"
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId="sidebar-active"
-                      className="absolute inset-0 rounded-md border border-brass/25 bg-brass/[0.08]"
-                      transition={{ duration: 0.22, ease: EASE }}
-                    />
+                      className="absolute inset-0 rounded-[6px] border border-accent/25 bg-accent/10"
+                      transition={{ type: "spring", stiffness: 520, damping: 38 }}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-sm bg-accent"
+                      />
+                    </motion.span>
                   )}
-                  <Icon className={`relative z-10 size-4 ${active ? "text-brass" : ""}`} />
+                  <Icon className={`relative z-10 size-4 ${active ? "text-accent-text" : ""}`} />
                   <span className="relative z-10 flex-1 text-left">
                     {SECTION_META[item].nav}
                   </span>
@@ -109,7 +126,7 @@ export function Sidebar({ view, onNavigate, counts, theme, onTheme, onHelp, devi
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -3 }}
                           transition={{ duration: 0.14, ease: EASE }}
-                          className="rounded-[4px] bg-brass/12 px-1.5 font-mono text-[11px] leading-4 text-brass tabular-nums"
+                          className="rounded-[4px] bg-accent/15 px-1.5 font-mono text-[11px] leading-4 text-accent-text tabular-nums"
                         >
                           {count}
                         </motion.span>
@@ -127,7 +144,7 @@ export function Sidebar({ view, onNavigate, counts, theme, onTheme, onHelp, devi
         <button
           type="button"
           onClick={onHelp}
-          className="flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-[12px] text-muted transition-colors duration-150 hover:bg-raised/60 hover:text-ink"
+          className="flex h-8 w-full items-center gap-2.5 rounded-[6px] px-2.5 text-[12px] text-muted transition-colors duration-150 hover:bg-raised/60 hover:text-ink"
         >
           <CircleHelp className="size-4" />
           Cómo funciona
@@ -143,23 +160,5 @@ export function Sidebar({ view, onNavigate, counts, theme, onTheme, onHelp, devi
         Permisos de administrador
       </div>
     </aside>
-  );
-}
-
-function LogoMark() {
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <rect
-        x="0.75"
-        y="0.75"
-        width="22.5"
-        height="22.5"
-        rx="6.25"
-        className="stroke-line"
-        strokeWidth="1.5"
-      />
-      <path d="M7 8.5h10M7 12h7" className="stroke-ink" strokeWidth="1.6" strokeLinecap="round" />
-      <path d="M7 15.5h4" className="stroke-brass" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
   );
 }

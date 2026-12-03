@@ -3,7 +3,9 @@
 mod appx;
 mod backup;
 mod catalog;
+mod chromium;
 mod commands;
+mod edge;
 mod plan;
 mod system;
 
@@ -23,6 +25,10 @@ fn main() {
             commands::list_apps,
             commands::remove_apps,
             commands::device_info,
+            commands::edge_status,
+            commands::remove_edge,
+            commands::chromium_status,
+            commands::install_chromium,
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar la ventana");

@@ -58,7 +58,7 @@ export function BackupsView({
                   </div>
 
                   {backup.error && (
-                    <p className="mt-2 text-[11px] leading-snug text-risk" title={backup.error}>
+                    <p className="mt-2 text-[11px] leading-snug text-danger" title={backup.error}>
                       No se pudo leer: {backup.error}
                     </p>
                   )}

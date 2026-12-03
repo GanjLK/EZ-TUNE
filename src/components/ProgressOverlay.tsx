@@ -1,8 +1,9 @@
 import * as Dialog from "@radix-ui/react-dialog";
+import { getCurrentWindow, ProgressBarStatus } from "@tauri-apps/api/window";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { Archive, CircleAlert, CircleCheck, CircleX, LoaderCircle, RotateCcw } from "lucide-react";
-import { onApplyProgress, type ApplyProgress } from "../api";
+import { demoMode, onApplyProgress, type ApplyProgress } from "../api";
 import { EASE } from "../lib/motion";
 import { Button } from "./ui";
 
@@ -14,7 +15,7 @@ export interface ProgressSummary {
 }
 
 export interface Progress {
-  kind: "apply" | "restore" | "remove";
+  kind: "apply" | "restore" | "remove" | "edge" | "chromium";
   title: string;
   stage: "running" | "done";
   log: string[];
@@ -32,6 +33,8 @@ interface ProgressOverlayProps {
 const RUNNING_TEXT: Record<Exclude<Progress["kind"], "apply">, string> = {
   restore: "Reescribiendo los ajustes guardados. Puede tardar un minuto.",
   remove: "Quitando las apps seleccionadas. Puede tardar un minuto.",
+  edge: "Eliminando Microsoft Edge y bloqueando su reinstalación. WebView2 se mantiene intacto.",
+  chromium: "Descargando e instalando Ungoogled Chromium. Puede tardar unos minutos según tu conexión.",
 };
 
 type Step = ApplyProgress["step"];
@@ -47,8 +50,9 @@ const STEP_NOTE: Partial<Record<StepKey, string>> = {
   restorePoint: "Puede tardar hasta un minuto",
 };
 
-const RING_RADIUS = 58;
+const RING_RADIUS = 56;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+const INNER_RADIUS = 45;
 
 // Umbrales del avance por tiempo, para cuando el backend no emite eventos.
 const STEP_STARTS = [0, 3000, 60000];
@@ -105,7 +109,7 @@ export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOv
     };
   }, [applyRunning, progress]);
 
-  // Deja ver el anillo completo un instante antes de pasar al resumen.
+  // Deja ver la llanta completa un instante antes de pasar al resumen.
   useLayoutEffect(() => {
     if (!applyDone) {
       setHoldDone(false);
@@ -129,6 +133,28 @@ export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOv
   const statusText = step === "done" ? "Terminando…" : `${current.label}…`;
   const activeLabel = liveEvent?.label?.trim() || "Aplicando los cambios seleccionados…";
 
+  useEffect(() => {
+    if (demoMode) return;
+    const win = getCurrentWindow();
+    if (!progress || !running) {
+      void win.setProgressBar({ status: ProgressBarStatus.None }).catch(() => {});
+      return;
+    }
+    if (progress.kind === "apply") {
+      void win
+        .setProgressBar({
+          status: ProgressBarStatus.Normal,
+          progress: Math.max(1, Math.min(100, Math.round(gauge * 100))),
+        })
+        .catch(() => {});
+    } else {
+      void win.setProgressBar({ status: ProgressBarStatus.Indeterminate }).catch(() => {});
+    }
+    return () => {
+      void win.setProgressBar({ status: ProgressBarStatus.None }).catch(() => {});
+    };
+  }, [progress, running, gauge]);
+
   const description = progress
     ? progress.stage === "running"
       ? progress.kind === "apply"
@@ -138,9 +164,13 @@ export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOv
         ? "Terminó la restauración. Revisa el registro si algo falló."
         : progress.kind === "remove"
           ? "Terminó la operación. Revisa el resultado y el registro."
-          : hasErrors
-            ? "Algunos cambios no se pudieron aplicar. El respaldo quedó guardado por si quieres volver atrás."
-            : "Los cambios se aplicaron. El respaldo quedó guardado por si quieres volver atrás."
+          : progress.kind === "edge"
+            ? "Terminó el proceso sobre Microsoft Edge. Revisa el registro para ver el detalle."
+            : progress.kind === "chromium"
+              ? "Terminó la instalación de Ungoogled Chromium. Revisa el registro para ver el detalle."
+              : hasErrors
+                ? "Algunos cambios no se pudieron aplicar. El respaldo quedó guardado por si quieres volver atrás."
+                : "Los cambios se aplicaron. El respaldo quedó guardado por si quieres volver atrás."
     : "";
 
   return (
@@ -165,7 +195,7 @@ export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOv
           }}
         >
           <div className="panel-host pointer-events-none fixed inset-0 z-50 grid place-items-center overflow-y-auto p-6">
-            <div className="panel-body pointer-events-auto max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl border border-line bg-raised p-5 shadow-2xl">
+            <div className="panel-body pointer-events-auto max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-[10px] border border-line bg-raised p-5 shadow-2xl">
               <AnimatePresence mode="wait" initial={false}>
                 {applying ? (
                   <motion.div
@@ -176,7 +206,7 @@ export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOv
                     transition={{ duration: 0.15, ease: EASE }}
                   >
                     <div className="text-center">
-                      <Dialog.Title className="text-[15px] font-semibold leading-snug">
+                      <Dialog.Title className="font-[family-name:var(--font-display)] text-[16px] font-bold leading-snug tracking-[-0.015em]">
                         {progress?.title}
                       </Dialog.Title>
                       <Dialog.Description
@@ -188,19 +218,31 @@ export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOv
                       </Dialog.Description>
                     </div>
 
-                    <div className="relative mx-auto mt-5 grid size-36 place-items-center">
+                    <div className="relative mx-auto mt-5 grid size-40 place-items-center">
                       <div aria-hidden className="progress-halo absolute inset-1 rounded-full" />
-                      <svg viewBox="0 0 132 132" className="relative size-36" aria-hidden>
-                        <circle cx="66" cy="66" r={RING_RADIUS} strokeWidth="7" className="fill-none stroke-line" />
-                        <g transform="rotate(-90 66 66)">
+                      <svg viewBox="0 0 144 144" className="relative size-40" aria-hidden>
+                        {/* Neumático exterior de caucho y borde de pisada */}
+                        <circle cx="72" cy="72" r={RING_RADIUS} strokeWidth="14" className="fill-none stroke-canvas" />
+                        <circle cx="72" cy="72" r="63.5" strokeWidth="1.2" className="fill-none stroke-line" />
+                        <circle cx="72" cy="72" r={RING_RADIUS} strokeWidth="6" className="fill-none stroke-line" />
+                        {/* Corona interior con 36 marcas de precisión */}
+                        <circle
+                          cx="72"
+                          cy="72"
+                          r={INNER_RADIUS}
+                          strokeWidth="3"
+                          strokeDasharray="1.5 6.35"
+                          className="fill-none stroke-line-strong/45"
+                        />
+                        <g transform="rotate(-90 72 72)">
                           <motion.circle
-                            cx="66"
-                            cy="66"
+                            cx="72"
+                            cy="72"
                             r={RING_RADIUS}
-                            strokeWidth="7"
+                            strokeWidth="6"
                             strokeLinecap="round"
                             strokeDasharray={RING_LENGTH}
-                            className="fill-none stroke-brass"
+                            className="fill-none stroke-accent"
                             initial={{ strokeDashoffset: RING_LENGTH }}
                             animate={{ strokeDashoffset: RING_LENGTH * (1 - gauge) }}
                             transition={
@@ -211,13 +253,13 @@ export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOv
                           />
                           {step !== "done" && !counts && (
                             <circle
-                              cx="66"
-                              cy="66"
+                              cx="72"
+                              cy="72"
                               r={RING_RADIUS}
-                              strokeWidth="7"
+                              strokeWidth="6"
                               strokeLinecap="round"
                               strokeDasharray={`${RING_LENGTH * 0.16} ${RING_LENGTH}`}
-                              className="progress-ring-spin fill-none stroke-brass/45"
+                              className="progress-ring-spin fill-none stroke-accent/55"
                             />
                           )}
                         </g>
@@ -228,11 +270,11 @@ export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOv
                           {step === "done" ? (
                             <motion.span
                               key="done"
-                              initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.82 }}
+                              initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.9 }}
                               animate={{ opacity: 1, scale: 1 }}
                               exit={{ opacity: 0 }}
                               transition={
-                                reduce ? { duration: 0.2 } : { type: "spring", duration: 0.55, bounce: 0.28 }
+                                reduce ? { duration: 0.2 } : { type: "spring", duration: 0.5, bounce: 0.22 }
                               }
                               className="text-safe"
                             >
@@ -259,7 +301,7 @@ export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOv
                               transition={{ duration: 0.15, ease: EASE }}
                               className="text-center"
                             >
-                              <div className="text-2xl font-semibold leading-none tabular-nums">
+                              <div className="text-2xl font-bold leading-none tabular-nums">
                                 {counts.done}
                                 <span className="text-base font-normal text-dim"> / {counts.total}</span>
                               </div>
@@ -274,7 +316,7 @@ export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOv
                               transition={{ duration: 0.15, ease: EASE }}
                               className="leading-none tabular-nums"
                             >
-                              <span className="text-3xl font-semibold">{Math.round(gauge * 100)}</span>
+                              <span className="text-3xl font-bold">{Math.round(gauge * 100)}</span>
                               <span className="text-sm text-dim"> %</span>
                             </motion.div>
                           )}
@@ -303,7 +345,7 @@ export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOv
                               {index < STEPS.length - 1 && (
                                 <motion.span
                                   aria-hidden
-                                  className="absolute left-3 top-6 w-px origin-top -translate-x-1/2 bg-brass"
+                                  className="absolute left-3 top-6 w-px origin-top -translate-x-1/2 bg-accent"
                                   style={{ bottom: -12 }}
                                   animate={{ scaleY: Math.min(1, Math.max(0, stepIndex - index)) }}
                                   transition={reduce ? { duration: 0 } : { duration: 0.3, ease: EASE }}
@@ -312,9 +354,9 @@ export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOv
                               <span
                                 className={`relative z-10 grid size-6 shrink-0 place-items-center rounded-full border transition-colors duration-200 ${
                                   state === "done"
-                                    ? "border-brass bg-brass text-on-brass"
+                                    ? "border-accent bg-accent text-on-accent"
                                     : state === "active"
-                                      ? "border-brass/60 bg-brass/10 text-brass"
+                                      ? "border-accent/65 bg-accent/12 text-accent-text"
                                       : "border-line bg-canvas text-dim"
                                 }`}
                               >
@@ -353,9 +395,9 @@ export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOv
                                     >
                                       <span
                                         aria-hidden
-                                        className="progress-step-pulse absolute inset-0 rounded-full border border-brass"
+                                        className="progress-step-pulse absolute inset-0 rounded-full border border-accent"
                                       />
-                                      <span className="size-2 rounded-full bg-brass" />
+                                      <span className="size-2 rounded-full bg-accent" />
                                     </motion.span>
                                   ) : (
                                     <motion.span
@@ -431,12 +473,12 @@ export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOv
                   >
                     <div className="flex items-start gap-3">
                       <div
-                        className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-md border ${
+                        className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-[6px] border ${
                           running
-                            ? "border-brass/30 bg-brass/10 text-brass"
+                            ? "border-accent/30 bg-accent/12 text-accent-text"
                             : hasErrors
-                              ? "border-risk/30 bg-risk/10 text-risk"
-                              : "border-safe/30 bg-safe/10 text-safe"
+                              ? "border-danger/35 bg-danger/12 text-danger"
+                              : "border-safe/35 bg-safe/12 text-safe"
                         }`}
                       >
                         {running ? (
@@ -448,7 +490,7 @@ export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOv
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <Dialog.Title className="text-[15px] font-semibold leading-snug">
+                        <Dialog.Title className="font-[family-name:var(--font-display)] text-[15px] font-bold leading-snug">
                           {progress?.title}
                         </Dialog.Title>
                         <Dialog.Description
@@ -462,23 +504,23 @@ export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOv
 
                     {running && (
                       <div className="mt-4 h-1 overflow-hidden rounded-full bg-line/70">
-                        <div className="progress-sweep h-full w-1/3 rounded-full bg-brass" />
+                        <div className="progress-sweep h-full w-1/3 rounded-full bg-accent" />
                       </div>
                     )}
 
                     {!running && progress?.summary && (
                       <dl className="mt-4 grid grid-cols-2 gap-2">
-                        <div className="rounded-md border border-line bg-canvas px-3 py-2">
+                        <div className="rounded-[6px] border border-line bg-canvas px-3 py-2">
                           <dt className="text-[11px] leading-none text-dim">{progress.summary.okLabel}</dt>
                           <dd className="mt-1.5 text-xl font-semibold leading-none tabular-nums text-safe">
                             {progress.summary.ok}
                           </dd>
                         </div>
-                        <div className="rounded-md border border-line bg-canvas px-3 py-2">
+                        <div className="rounded-[6px] border border-line bg-canvas px-3 py-2">
                           <dt className="text-[11px] leading-none text-dim">{progress.summary.failLabel}</dt>
                           <dd
                             className={`mt-1.5 text-xl font-semibold leading-none tabular-nums ${
-                              progress.summary.fail > 0 ? "text-risk" : "text-muted"
+                              progress.summary.fail > 0 ? "text-danger" : "text-muted"
                             }`}
                           >
                             {progress.summary.fail}
@@ -488,15 +530,15 @@ export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOv
                     )}
 
                     {!running && progress?.emptyNote && (
-                      <p className="mt-3 flex items-start gap-2 rounded-md border border-risk/25 bg-risk/10 px-3 py-2 text-xs leading-relaxed text-risk">
+                      <p className="mt-3 flex items-start gap-2 rounded-[6px] border border-danger/30 bg-danger/10 px-3 py-2 text-xs leading-relaxed text-danger">
                         <CircleX className="mt-0.5 size-3.5 shrink-0" />
                         {progress.emptyNote}
                       </p>
                     )}
 
                     {!running && progress?.restart && (
-                      <p className="mt-3 flex items-start gap-2 rounded-md border border-line bg-canvas px-3 py-2 text-xs leading-relaxed text-muted">
-                        <RotateCcw className="mt-0.5 size-3.5 shrink-0 text-brass" />
+                      <p className="mt-3 flex items-start gap-2 rounded-[6px] border border-line bg-canvas px-3 py-2 text-xs leading-relaxed text-muted">
+                        <RotateCcw className="mt-0.5 size-3.5 shrink-0 text-accent-text" />
                         Reinicia el equipo para que los cambios surtan efecto.
                       </p>
                     )}
@@ -504,7 +546,7 @@ export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOv
                     {progress && progress.log.length > 0 && (
                       <div className="mt-4">
                         <div className="mb-1.5 text-[11px] text-dim">Registro</div>
-                        <div className="max-h-56 overflow-y-auto rounded-md border border-line bg-canvas p-3">
+                        <div className="max-h-56 overflow-y-auto rounded-[6px] border border-line bg-canvas p-3">
                           <ol
                             aria-live="polite"
                             className="space-y-1.5 font-mono text-[11px] leading-relaxed text-muted"

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-labelledby="flow-title flow-desc">
+  <title id="flow-title">Flujo de debloat-rs</title>
+  <desc id="flow-desc">Cinco pasos en orden: escanear, elegir, respaldar con punto de restauración, aplicar y restaurar si algo falla.</desc>
+
+  <rect width="1200" height="340" rx="14" fill="#0b0c0e"/>
+  <text x="48" y="54" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="24" font-weight="700" fill="#f2f1ee">Flujo de ejecución seguro</text>
+
+  <g id="step-scan">
+    <rect x="48" y="84" width="176" height="160" rx="10" fill="#16191d" stroke="#272c33"/>
+    <text x="66" y="118" font-family="ui-monospace, 'Cascadia Mono', Consolas, monospace" font-size="18" fill="#ff6b74">01</text>
+    <text x="66" y="158" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="23" font-weight="600" fill="#f2f1ee">Escanear</text>
+    <text x="66" y="192" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="18" fill="#a4acb6">Lee el estado</text>
+    <text x="66" y="216" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="18" fill="#a4acb6">real del equipo</text>
+  </g>
+  <path d="M248 156 l10 8 -10 8 z" fill="#d92632"/>
+
+  <g id="step-choose">
+    <rect x="280" y="84" width="176" height="160" rx="10" fill="#16191d" stroke="#272c33"/>
+    <text x="298" y="118" font-family="ui-monospace, 'Cascadia Mono', Consolas, monospace" font-size="18" fill="#ff6b74">02</text>
+    <text x="298" y="158" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="23" font-weight="600" fill="#f2f1ee">Elegir</text>
+    <text x="298" y="192" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="18" fill="#a4acb6">Solo lo que</text>
+    <text x="298" y="216" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="18" fill="#a4acb6">marcas o buscas</text>
+  </g>
+  <path d="M480 156 l10 8 -10 8 z" fill="#d92632"/>
+
+  <g id="step-backup">
+    <rect x="512" y="84" width="176" height="160" rx="10" fill="#16191d" stroke="#d92632"/>
+    <rect x="512" y="84" width="176" height="3" rx="1.5" fill="#d92632"/>
+    <text x="530" y="118" font-family="ui-monospace, 'Cascadia Mono', Consolas, monospace" font-size="18" fill="#ff6b74">03</text>
+    <text x="530" y="158" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="23" font-weight="600" fill="#f2f1ee">Respaldar</text>
+    <text x="530" y="192" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="18" fill="#a4acb6">JSON previo y</text>
+    <text x="530" y="216" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="18" fill="#a4acb6">restauración</text>
+  </g>
+  <path d="M712 156 l10 8 -10 8 z" fill="#d92632"/>
+
+  <g id="step-apply">
+    <rect x="744" y="84" width="176" height="160" rx="10" fill="#16191d" stroke="#272c33"/>
+    <text x="762" y="118" font-family="ui-monospace, 'Cascadia Mono', Consolas, monospace" font-size="18" fill="#ff6b74">04</text>
+    <text x="762" y="158" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="23" font-weight="600" fill="#f2f1ee">Aplicar</text>
+    <text x="762" y="192" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="18" fill="#a4acb6">Uno por uno,</text>
+    <text x="762" y="216" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="18" fill="#a4acb6">con progreso</text>
+  </g>
+  <path d="M944 156 l10 8 -10 8 z" fill="#d92632"/>
+
+  <g id="step-restore">
+    <rect x="976" y="84" width="176" height="160" rx="10" fill="#16191d" stroke="#272c33"/>
+    <text x="994" y="118" font-family="ui-monospace, 'Cascadia Mono', Consolas, monospace" font-size="18" fill="#ff6b74">05</text>
+    <text x="994" y="158" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="23" font-weight="600" fill="#f2f1ee">Restaurar</text>
+    <text x="994" y="192" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="18" fill="#a4acb6">Si algo falla,</text>
+    <text x="994" y="216" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="18" fill="#a4acb6">vuelves atrás</text>
+  </g>
+
+  <text x="48" y="294" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="18" fill="#89929e">Antes de tocar Windows guarda un respaldo JSON e intenta crear un punto de restauración.</text>
+  <text x="48" y="318" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="18" fill="#89929e">Si el respaldo falla, no se aplica ningún cambio.</text>
+</svg>

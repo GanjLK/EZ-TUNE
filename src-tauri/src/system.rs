@@ -202,7 +202,7 @@ pub fn powershell(script: &str) -> Result<String, String> {
     powershell_within(script, CHILD_TIMEOUT)
 }
 
-fn powershell_within(script: &str, limit: Duration) -> Result<String, String> {
+pub fn powershell_within(script: &str, limit: Duration) -> Result<String, String> {
     let full = format!(
         "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $ErrorActionPreference = 'Stop'; {script}"
     );

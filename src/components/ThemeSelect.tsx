@@ -43,14 +43,14 @@ export function ThemeSelect({
               title={title}
               onClick={() => onChange(value)}
               className={`relative grid size-7 place-items-center rounded-[4px] transition-colors duration-150 ${
-                active ? "text-brass" : "text-dim hover:text-ink"
+                active ? "text-accent-text" : "text-dim hover:text-ink"
               }`}
             >
               {active && (
                 <motion.span
                   layoutId="theme-active"
                   aria-hidden="true"
-                  className="absolute inset-0 rounded-[4px] bg-brass/12"
+                  className="absolute inset-0 rounded-[4px] bg-accent/14"
                   transition={{ duration: 0.2, ease: EASE }}
                 />
               )}

@@ -14,7 +14,7 @@ export function ErrorBanner({
   return (
     <div
       role="alert"
-      className="mb-3 flex flex-wrap items-start gap-x-2 gap-y-1.5 rounded-md border border-risk/30 bg-risk/10 px-3 py-2 text-xs leading-relaxed text-risk"
+      className="mb-3 flex flex-wrap items-start gap-x-2 gap-y-1.5 rounded-[6px] border border-danger/35 bg-danger/12 px-3 py-2 text-xs leading-relaxed text-danger"
     >
       <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
       <p className="min-w-0 flex-1">{message}</p>

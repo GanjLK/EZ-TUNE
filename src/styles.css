@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 @theme {
+  --font-display: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace;
 
@@ -18,51 +19,57 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-dim: var(--dim);
-  --color-brass: var(--brass);
-  --color-brass-hover: var(--brass-hover);
-  --color-on-brass: var(--on-brass);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-text: var(--accent-text);
+  --color-on-accent: var(--on-accent);
   --color-safe: var(--safe);
   --color-risk: var(--risk);
+  --color-danger: var(--danger);
 }
 
 @layer base {
   :root {
-    --canvas: #0e1215;
-    --rail: #13181c;
-    --surface: #171d21;
-    --raised: #1d2429;
-    --line: #283137;
-    --line-strong: #6b7882;
-    --ink: #e8e6e0;
-    --muted: #9aa3aa;
-    --dim: #7f8a92;
-    --brass: #d5a65f;
-    --brass-hover: #e0b56f;
-    --on-brass: #221808;
-    --safe: #8db99c;
-    --risk: #d18f85;
-    --scrim: rgb(0 0 0 / 0.6);
-    --shadow-bar: 0 -10px 28px rgb(0 0 0 / 0.38);
+    --canvas: #0b0c0e;
+    --rail: #111316;
+    --surface: #16191d;
+    --raised: #1e2228;
+    --line: #272c33;
+    --line-strong: #5a636e;
+    --ink: #f2f1ee;
+    --muted: #a4acb6;
+    --dim: #89929e;
+    --accent: #d92632;
+    --accent-hover: #e83541;
+    --accent-text: #ff6b74;
+    --on-accent: #ffffff;
+    --safe: #45b97c;
+    --risk: #f0a141;
+    --danger: #ff6b74;
+    --scrim: rgb(5 6 8 / 0.68);
+    --shadow-bar: 0 -10px 28px rgb(0 0 0 / 0.48);
     color-scheme: dark;
   }
 
   :root[data-theme="light"] {
-    --canvas: #f5f3ee;
-    --rail: #ece9e2;
-    --surface: #fdfcfa;
+    --canvas: #f4f4f2;
+    --rail: #eaeae6;
+    --surface: #ffffff;
     --raised: #ffffff;
-    --line: #dcd7cd;
-    --line-strong: #8f897f;
-    --ink: #1d2225;
-    --muted: #4b5257;
-    --dim: #5f666d;
-    --brass: #75561a;
-    --brass-hover: #61450f;
-    --on-brass: #fff8ec;
-    --safe: #2f6b45;
-    --risk: #a53d33;
-    --scrim: rgb(23 28 32 / 0.35);
-    --shadow-bar: 0 -10px 24px rgb(29 34 37 / 0.12);
+    --line: #dcdcd6;
+    --line-strong: #767b82;
+    --ink: #141619;
+    --muted: #474d56;
+    --dim: #5e6570;
+    --accent: #c81e2b;
+    --accent-hover: #a81722;
+    --accent-text: #b81b27;
+    --on-accent: #ffffff;
+    --safe: #1b7a4a;
+    --risk: #a65200;
+    --danger: #b81b27;
+    --scrim: rgb(20 22 25 / 0.36);
+    --shadow-bar: 0 -10px 24px rgb(20 22 25 / 0.12);
     color-scheme: light;
   }
 
@@ -71,11 +78,11 @@
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--brass) 32%, transparent);
+    background: color-mix(in srgb, var(--accent) 30%, transparent);
   }
 
   :focus-visible {
-    outline: 2px solid var(--brass);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
 
@@ -170,7 +177,7 @@
 @keyframes halo-breathe {
   50% {
     opacity: 0.85;
-    transform: scale(1.08);
+    transform: scale(1.06);
   }
 }
 
@@ -184,6 +191,15 @@
 @keyframes app-fade {
   from {
     opacity: 0;
+  }
+}
+
+@keyframes toast-drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
   }
 }
 
@@ -211,6 +227,30 @@
   animation: panel-out 120ms var(--ease-out-strong);
 }
 
+.palette-instant[data-state="open"],
+.palette-instant[data-state="open"] .panel-body {
+  animation: none;
+}
+
+.toast-timer {
+  transform-origin: left;
+  animation: toast-drain 7s linear forwards;
+}
+
+.toast-card:hover .toast-timer {
+  animation-play-state: paused;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tire-hover {
+    transition: transform 200ms var(--ease-out-strong);
+  }
+
+  .tire-hover:hover {
+    transform: rotate(45deg);
+  }
+}
+
 .tip-motion[data-state="delayed-open"] {
   animation: tip-in 140ms var(--ease-out-strong);
 }
@@ -219,9 +259,9 @@
   animation: progress-sweep 1.2s linear infinite;
 }
 
-/* Anillo de aplicación: arco indeterminado, pulso del paso activo y halo. */
+/* Llanta de progreso: arco de compuesto Soft girando, pulso del paso activo y halo. */
 .progress-ring-spin {
-  animation: ring-spin 1.8s linear infinite;
+  animation: ring-spin 1.4s linear infinite;
   transform-box: fill-box;
   transform-origin: center;
 }
@@ -231,8 +271,8 @@
 }
 
 .progress-halo {
-  background: radial-gradient(circle, color-mix(in srgb, var(--brass) 30%, transparent) 0%, transparent 68%);
-  animation: halo-breathe 3.6s ease-in-out infinite;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 26%, transparent) 0%, transparent 68%);
+  animation: halo-breathe 3.2s ease-in-out infinite;
 }
 
 /* Oculta hasta que el splash se va; así el contenido no aparece antes de tiempo. */
@@ -270,6 +310,10 @@
 
   .progress-ring-spin {
     display: none;
+  }
+
+  .toast-timer {
+    animation: none;
   }
 
   .progress-step-pulse,

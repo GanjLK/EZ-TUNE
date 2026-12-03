@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, MotionConfig } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "framer-motion";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { FolderOpen, RefreshCw } from "lucide-react";
-import { api, demoMode, type AppPackage, type BackupInfo, type Change, type DeviceInfo, type ItemResult } from "./api";
+import { api, demoMode, type AppPackage, type BackupInfo, type Change, type ChromiumStatus, type DeviceInfo, type EdgeStatus, type ItemResult } from "./api";
 import { backupDate, errorText, plural } from "./lib/format";
+import { EASE } from "./lib/motion";
 import { rememberWelcome, welcomeSeen } from "./lib/onboarding";
 import { dismissSplash } from "./lib/splash";
 import { applyTheme, readTheme, rememberTheme, type ThemePref } from "./lib/theme";
@@ -13,15 +14,17 @@ import { ActionBar } from "./components/ActionBar";
 import { AppsView } from "./components/AppsView";
 import { BackupsView } from "./components/BackupsView";
 import { ChangesView } from "./components/ChangesView";
+import { CommandPalette } from "./components/CommandPalette";
 import { ConfirmDialog, type ConfirmRequest } from "./components/ConfirmDialog";
 import { ProgressOverlay, type Progress } from "./components/ProgressOverlay";
 import { SectionHeader, type Stat } from "./components/SectionHeader";
 import { Sidebar } from "./components/Sidebar";
+import { Titlebar } from "./components/Titlebar";
 import { Toasts, type Toast } from "./components/Toasts";
 import { WelcomeDialog } from "./components/WelcomeDialog";
 import { Button } from "./components/ui";
 
-type Operation = "scan" | "apply" | "restore" | "remove";
+type Operation = "scan" | "apply" | "restore" | "remove" | "edge" | "chromium";
 
 // Parámetros solo para capturas del README; en la app de Tauri nunca llegan.
 const CAPTURE = new URLSearchParams(window.location.search);
@@ -47,6 +50,14 @@ export default function App() {
   const [selectedApps, setSelectedApps] = useState<Set<string>>(() => new Set());
   const [appResults, setAppResults] = useState<Record<string, ItemResult>>({});
 
+  const [edgeStatus, setEdgeStatus] = useState<EdgeStatus | null>(null);
+  const [edgeLoading, setEdgeLoading] = useState(false);
+  const [edgeError, setEdgeError] = useState<string | null>(null);
+
+  const [chromiumStatus, setChromiumStatus] = useState<ChromiumStatus | null>(null);
+  const [chromiumLoading, setChromiumLoading] = useState(false);
+  const [chromiumError, setChromiumError] = useState<string | null>(null);
+
   const [backups, setBackups] = useState<BackupInfo[] | null>(null);
   const [backupsError, setBackupsError] = useState<string | null>(null);
   const [backupsLoading, setBackupsLoading] = useState(false);
@@ -64,10 +75,14 @@ export default function App() {
     return !demoMode && !welcomeSeen();
   });
   const [device, setDevice] = useState<DeviceInfo | null | undefined>(undefined);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteInstant, setPaletteInstant] = useState(false);
   const toastSeq = useRef(0);
+  const reduceMotion = useReducedMotion();
 
   const locked = operation !== null;
   const scanning = operation === "scan";
+  const busy = locked || appsLoading || edgeLoading || chromiumLoading || backupsLoading;
 
   useEffect(() => {
     applyTheme(theme);
@@ -85,6 +100,19 @@ export default function App() {
     // null deja la barra sin la línea: si falla la detección no hay error visible.
     void api.deviceInfo().then(setDevice, () => setDevice(null));
   }, []);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        if (locked || dialog !== null || progress !== null) return;
+        setPaletteInstant(true);
+        setPaletteOpen((open) => !open);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [locked, dialog, progress]);
 
   function changeTheme(pref: ThemePref) {
     rememberTheme(pref);
@@ -138,6 +166,30 @@ export default function App() {
     void runScan(true).finally(dismissSplash);
   }, [runScan]);
 
+  const loadEdge = useCallback(async () => {
+    setEdgeLoading(true);
+    setEdgeError(null);
+    try {
+      setEdgeStatus(await api.edgeStatus());
+    } catch (error) {
+      setEdgeError(errorText(error));
+    } finally {
+      setEdgeLoading(false);
+    }
+  }, []);
+
+  const loadChromium = useCallback(async () => {
+    setChromiumLoading(true);
+    setChromiumError(null);
+    try {
+      setChromiumStatus(await api.chromiumStatus());
+    } catch (error) {
+      setChromiumError(errorText(error));
+    } finally {
+      setChromiumLoading(false);
+    }
+  }, []);
+
   const loadApps = useCallback(
     async (preselect: boolean) => {
       setAppsLoading(true);
@@ -161,10 +213,27 @@ export default function App() {
   );
 
   useEffect(() => {
-    if (view === "apps" && apps === null && !appsLoading && !appsError && !locked) {
-      void loadApps(true);
+    if (view === "apps" && !locked) {
+      if (apps === null && !appsLoading && !appsError) void loadApps(true);
+      if (edgeStatus === null && !edgeLoading && !edgeError) void loadEdge();
+      if (chromiumStatus === null && !chromiumLoading && !chromiumError) void loadChromium();
     }
-  }, [view, apps, appsLoading, appsError, locked, loadApps]);
+  }, [
+    view,
+    apps,
+    appsLoading,
+    appsError,
+    edgeStatus,
+    edgeLoading,
+    edgeError,
+    chromiumStatus,
+    chromiumLoading,
+    chromiumError,
+    locked,
+    loadApps,
+    loadEdge,
+    loadChromium,
+  ]);
 
   const loadBackups = useCallback(async () => {
     setBackupsLoading(true);
@@ -475,6 +544,85 @@ export default function App() {
     }
   }
 
+  function askRemoveEdge() {
+    const installed = edgeStatus?.installed ?? true;
+    setDialog({
+      title: installed ? "Eliminar Microsoft Edge" : "Bloquear reinstalación de Edge",
+      description: installed
+        ? "Se desinstalará el navegador Microsoft Edge del equipo y se bloqueará su reinstalación automática desde Windows Update."
+        : "Se aplicarán las políticas para impedir que Windows Update reinstale Microsoft Edge.",
+      points: [
+        "WebView2 se mantiene intacto para que esta aplicación y el resto de Windows sigan funcionando.",
+        "Se guarda un respaldo previo de los servicios y claves de actualización modificadas.",
+      ],
+      detail:
+        "La desinstalación del navegador no se puede deshacer desde Respaldos. Asegúrate de tener otro navegador instalado antes de continuar.",
+      confirmLabel: installed ? "Eliminar Edge" : "Bloquear reinstalación",
+      danger: installed,
+      onConfirm: () => void runRemoveEdge(),
+    });
+  }
+
+  async function runRemoveEdge() {
+    setDialog(null);
+    setProgress({ kind: "edge", title: "Eliminando Microsoft Edge", stage: "running", log: [] });
+    setOperation("edge");
+    try {
+      const log = await api.removeEdge();
+      setBackups(null);
+      setProgress({
+        kind: "edge",
+        title: "Eliminando Microsoft Edge",
+        stage: "done",
+        log,
+        restart: true,
+      });
+    } catch (error) {
+      const message = errorText(error);
+      setProgress(null);
+      toast(`No se pudo completar la operación con Edge: ${message}`);
+    } finally {
+      setOperation(null);
+    }
+  }
+
+  function askInstallChromium() {
+    const installed = chromiumStatus?.installed ?? false;
+    setDialog({
+      title: installed ? "Actualizar Ungoogled Chromium" : "Instalar Ungoogled Chromium",
+      description:
+        "Descarga e instala la última versión oficial de Ungoogled Chromium, sin servicios de Google ni telemetría.",
+      points: [
+        "Usa winget (eloston.ungoogled-chromium) y, si no está disponible, el instalador oficial de GitHub Releases.",
+        "No modifica tus archivos ni otros navegadores del sistema.",
+        "Ungoogled Chromium no tiene actualizador automático; puedes volver aquí cuando quieras actualizarlo.",
+      ],
+      confirmLabel: installed ? "Actualizar Chromium" : "Instalar Chromium",
+      onConfirm: () => void runInstallChromium(),
+    });
+  }
+
+  async function runInstallChromium() {
+    setDialog(null);
+    setProgress({ kind: "chromium", title: "Instalando Ungoogled Chromium", stage: "running", log: [] });
+    setOperation("chromium");
+    try {
+      const log = await api.installChromium();
+      setProgress({
+        kind: "chromium",
+        title: "Instalando Ungoogled Chromium",
+        stage: "done",
+        log,
+      });
+    } catch (error) {
+      const message = errorText(error);
+      setProgress(null);
+      toast(`No se pudo instalar Ungoogled Chromium: ${message}`);
+    } finally {
+      setOperation(null);
+    }
+  }
+
   const closeProgress = useCallback(() => {
     const kind = progress?.kind;
     setProgress(null);
@@ -483,8 +631,12 @@ export default function App() {
       void runScan(maximo);
     } else if (kind === "remove") {
       void loadApps(false);
+    } else if (kind === "edge") {
+      void loadEdge();
+    } else if (kind === "chromium") {
+      void loadChromium();
     }
-  }, [progress, runScan, maximo, loadApps]);
+  }, [progress, runScan, maximo, loadApps, loadEdge, loadChromium]);
 
   async function openBackupsFolder() {
     try {
@@ -510,8 +662,17 @@ export default function App() {
 
   if (view === "apps") {
     headerAction = (
-      <Button variant="outline" size="sm" onClick={() => void loadApps(true)} disabled={locked || appsLoading}>
-        <RefreshCw className={`size-3.5 ${appsLoading ? "animate-spin motion-reduce:animate-none" : ""}`} />
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          void loadApps(true);
+          void loadEdge();
+          void loadChromium();
+        }}
+        disabled={locked || appsLoading || edgeLoading || chromiumLoading}
+      >
+        <RefreshCw className={`size-3.5 ${appsLoading || edgeLoading || chromiumLoading ? "animate-spin motion-reduce:animate-none" : ""}`} />
         Volver a cargar
       </Button>
     );
@@ -555,63 +716,98 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <Tooltip.Provider delayDuration={250}>
-        <div className="app-shell flex h-screen overflow-hidden bg-canvas">
-          <Sidebar
-            view={view}
-            onNavigate={setView}
-            counts={counts}
-            theme={theme}
-            onTheme={changeTheme}
-            onHelp={() => setWelcome(true)}
-            device={device}
+        <div className="app-shell flex h-screen flex-col overflow-hidden bg-canvas">
+          <Titlebar
+            locked={locked}
+            onOpenPalette={() => {
+              setPaletteInstant(false);
+              setPaletteOpen(true);
+            }}
           />
 
-          <main className="flex min-w-0 flex-1 flex-col">
-            <SectionHeader
-              title={meta.title}
-              description={meta.description}
-              stats={stats}
-              actions={headerAction}
+          <div className="flex min-h-0 flex-1 overflow-hidden">
+            <Sidebar
+              view={view}
+              onNavigate={setView}
+              counts={counts}
+              theme={theme}
+              onTheme={changeTheme}
+              onHelp={() => setWelcome(true)}
+              device={device}
+              busy={busy}
             />
 
-            {view === "apps" ? (
-              <AppsView
-                apps={apps}
-                selected={selectedApps}
-                results={appResults}
-                error={appsError}
-                locked={locked || appsLoading}
-                onToggle={toggleApp}
-                onBulk={bulkApps}
-                onReload={() => void loadApps(true)}
+            <main className="flex min-w-0 flex-1 flex-col">
+              <SectionHeader
+                title={meta.title}
+                description={meta.description}
+                stats={stats}
+                actions={headerAction}
               />
-            ) : view === "backups" ? (
-              <BackupsView
-                backups={backups}
-                error={backupsError}
-                locked={locked || backupsLoading}
-                onRestore={askRestore}
-                onReload={() => void loadBackups()}
-              />
-            ) : (
-              <ChangesView
-                key={view}
-                group={view}
-                changes={groupChanges}
-                selected={selected}
-                results={results}
-                loading={changes === null && changesError === null}
-                error={changesError}
-                locked={locked}
-                scanning={scanning}
-                maximo={maximo}
-                onMaximo={setMaximoAndScan}
-                onToggle={toggleChange}
-                onBulk={bulkChanges}
-                onRescan={() => void runScan(maximo)}
-              />
-            )}
-          </main>
+
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={view}
+                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                  transition={{ duration: 0.15, ease: EASE }}
+                  className="flex min-h-0 flex-1 flex-col"
+                >
+                  {view === "apps" ? (
+                    <AppsView
+                      apps={apps}
+                      selected={selectedApps}
+                      results={appResults}
+                      error={appsError}
+                      locked={locked || appsLoading}
+                      onToggle={toggleApp}
+                      onBulk={bulkApps}
+                      onReload={() => {
+                        void loadApps(true);
+                        void loadEdge();
+                        void loadChromium();
+                      }}
+                      edgeStatus={edgeStatus}
+                      edgeLoading={edgeLoading}
+                      edgeError={edgeError}
+                      onRemoveEdge={askRemoveEdge}
+                      onReloadEdge={() => void loadEdge()}
+                      chromiumStatus={chromiumStatus}
+                      chromiumLoading={chromiumLoading}
+                      chromiumError={chromiumError}
+                      onInstallChromium={askInstallChromium}
+                      onReloadChromium={() => void loadChromium()}
+                    />
+                  ) : view === "backups" ? (
+                    <BackupsView
+                      backups={backups}
+                      error={backupsError}
+                      locked={locked || backupsLoading}
+                      onRestore={askRestore}
+                      onReload={() => void loadBackups()}
+                    />
+                  ) : (
+                    <ChangesView
+                      group={view}
+                      changes={groupChanges}
+                      selected={selected}
+                      results={results}
+                      loading={changes === null && changesError === null}
+                      error={changesError}
+                      locked={locked}
+                      scanning={scanning}
+                      maximo={maximo}
+                      onMaximo={setMaximoAndScan}
+                      onToggle={toggleChange}
+                      onBulk={bulkChanges}
+                      onRescan={() => void runScan(maximo)}
+                    />
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </main>
+          </div>
 
           <AnimatePresence>
             {bar && (
@@ -629,6 +825,26 @@ export default function App() {
             )}
           </AnimatePresence>
 
+          <CommandPalette
+            open={paletteOpen}
+            instant={paletteInstant}
+            onClose={() => setPaletteOpen(false)}
+            changes={changes}
+            selected={selected}
+            maximo={maximo}
+            theme={theme}
+            edgeStatus={edgeStatus}
+            chromiumStatus={chromiumStatus}
+            onNavigate={setView}
+            onToggleChange={toggleChange}
+            onRescan={() => void runScan(maximo)}
+            onToggleMaximo={() => void setMaximoAndScan(!maximo)}
+            onTheme={changeTheme}
+            onOpenBackupsFolder={() => void openBackupsFolder()}
+            onRemoveEdge={askRemoveEdge}
+            onInstallChromium={askInstallChromium}
+            onHelp={() => setWelcome(true)}
+          />
           <ConfirmDialog request={dialog} onCancel={() => setDialog(null)} />
           <ProgressOverlay
             progress={progress}

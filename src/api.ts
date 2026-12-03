@@ -63,6 +63,18 @@ export interface DeviceInfo {
   summary: string;
 }
 
+export interface EdgeStatus {
+  installed: boolean;
+  version: string | null;
+  blocked: boolean;
+}
+
+export interface ChromiumStatus {
+  installed: boolean;
+  version: string | null;
+  path: string | null;
+}
+
 export const api = {
   scan: (maximo: boolean) =>
     demoMode ? demo.scan() : invoke<Change[]>("scan", { maximo }),
@@ -80,4 +92,12 @@ export const api = {
     demoMode ? demo.removeApps(fullNames) : invoke<ItemResult[]>("remove_apps", { fullNames }),
   deviceInfo: () =>
     demoMode ? demo.deviceInfo() : invoke<DeviceInfo>("device_info"),
+  edgeStatus: () =>
+    demoMode ? demo.edgeStatus() : invoke<EdgeStatus>("edge_status"),
+  removeEdge: () =>
+    demoMode ? demo.removeEdge() : invoke<string[]>("remove_edge"),
+  chromiumStatus: () =>
+    demoMode ? demo.chromiumStatus() : invoke<ChromiumStatus>("chromium_status"),
+  installChromium: () =>
+    demoMode ? demo.installChromium() : invoke<string[]>("install_chromium"),
 };

@@ -1,6 +1,5 @@
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { RefreshCw, Trash2 } from "lucide-react";
-import { EASE } from "../lib/motion";
 import { Button } from "./ui";
 
 interface ActionBarProps {
@@ -24,16 +23,24 @@ export function ActionBar({
   onPrimary,
   onSecondary,
 }: ActionBarProps) {
+  const reduce = useReducedMotion();
+
   return (
     <motion.div
       key="action-bar"
-      initial={{ y: 18, opacity: 0 }}
+      initial={reduce ? { opacity: 0 } : { y: "100%", opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
-      exit={{ y: 14, opacity: 0 }}
-      transition={{ duration: 0.2, ease: EASE }}
-      className="fixed inset-x-0 bottom-0 z-30 pl-[228px]"
+      exit={reduce ? { opacity: 0 } : { y: "100%", opacity: 0 }}
+      transition={
+        reduce ? { duration: 0.14 } : { type: "spring", stiffness: 460, damping: 34 }
+      }
+      className="fixed inset-x-0 bottom-0 z-30 pl-0 md:pl-[228px]"
     >
-      <div className="border-t border-line bg-raised px-6 py-3 shadow-[var(--shadow-bar)]">
+      <div
+        className={`border-t bg-raised px-6 py-3 shadow-[var(--shadow-bar)] ${
+          danger ? "border-t-danger/45" : "border-t-accent/45"
+        }`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="min-w-0">
             <p className="text-[13px] font-medium leading-tight">{title}</p>

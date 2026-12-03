@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#0e1215" />
+    <meta name="theme-color" content="#0b0c0e" />
     <title>Debloat</title>
     <script>
       // Mismo criterio que src/lib/theme.ts, pero antes del primer pintado.
@@ -29,14 +29,14 @@
         z-index: 9999;
         display: grid;
         place-items: center;
-        background: #0e1215;
-        color: #e8e6e0;
+        background: #0b0c0e;
+        color: #f2f1ee;
         font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
         transition: opacity 350ms cubic-bezier(0.23, 1, 0.32, 1);
       }
       html[data-splash="light"] #splash {
-        background: #f5f3ee;
-        color: #1d2225;
+        background: #f4f4f2;
+        color: #141619;
       }
       #splash.splash-out {
         opacity: 0;
@@ -48,45 +48,67 @@
         align-items: center;
         gap: 14px;
       }
+      .splash-wheel {
+        width: 60px;
+        height: 60px;
+        animation: splash-spin 1.4s linear infinite;
+      }
+      .splash-wheel .tire-band {
+        stroke: #d92632;
+      }
+      .splash-wheel .tire-nut {
+        fill: #d92632;
+      }
+      html[data-splash="light"] .splash-wheel .tire-band {
+        stroke: #c81e2b;
+      }
+      html[data-splash="light"] .splash-wheel .tire-nut {
+        fill: #c81e2b;
+      }
       .splash-name {
         font-size: 20px;
-        font-weight: 600;
-        letter-spacing: -0.01em;
+        font-weight: 700;
+        letter-spacing: -0.02em;
       }
       .splash-name span {
-        color: #d5a65f;
+        color: #ff6b74;
       }
       html[data-splash="light"] .splash-name span {
-        color: #75561a;
+        color: #c81e2b;
       }
       .splash-bar {
-        width: 132px;
+        width: 136px;
         height: 2px;
         overflow: hidden;
         border-radius: 2px;
         background: rgb(255 255 255 / 0.14);
       }
       html[data-splash="light"] .splash-bar {
-        background: rgb(29 34 37 / 0.14);
+        background: rgb(20 22 25 / 0.14);
       }
       .splash-bar span {
         display: block;
         width: 45%;
         height: 100%;
         border-radius: inherit;
-        background: #d5a65f;
-        animation: splash-sweep 1.4s linear infinite;
+        background: #d92632;
+        animation: splash-sweep 1.2s linear infinite;
       }
       html[data-splash="light"] .splash-bar span {
-        background: #75561a;
+        background: #c81e2b;
       }
       .splash-note {
         margin: 0;
         font-size: 12px;
-        color: #9aa3aa;
+        color: #a4acb6;
       }
       html[data-splash="light"] .splash-note {
-        color: #4b5257;
+        color: #474d56;
+      }
+      @keyframes splash-spin {
+        to {
+          transform: rotate(360deg);
+        }
       }
       @keyframes splash-sweep {
         from {
@@ -105,6 +127,9 @@
         #splash {
           transition-duration: 200ms;
         }
+        .splash-wheel {
+          animation: splash-pulse 1.8s ease-in-out infinite;
+        }
         .splash-bar span {
           width: 100%;
           animation: splash-pulse 1.8s ease-in-out infinite;
@@ -116,6 +141,24 @@
   <body>
     <div id="splash" role="status">
       <div class="splash-inner">
+        <svg viewBox="0 0 64 64" class="splash-wheel" fill="none" aria-hidden="true">
+          <circle cx="32" cy="32" r="30" fill="#111316" />
+          <circle cx="32" cy="32" r="29.2" stroke="#2E353E" stroke-width="1.5" />
+          <circle cx="32" cy="32" r="24.2" class="tire-band" stroke-width="3.2" stroke-dasharray="44 32.03" stroke-dashoffset="11" stroke-linecap="round" />
+          <circle cx="32" cy="32" r="24.2" stroke="#303843" stroke-width="1.2" stroke-dasharray="4 72.03" stroke-dashoffset="-47" stroke-linecap="round" />
+          <circle cx="32" cy="32" r="19" fill="#090A0C" />
+          <g fill="#F2F1EE">
+            <path d="M29.8 25.8C29 20.4 31.6 15.6 36.1 13.7L39.1 15.1C35.7 18.1 34.4 21.6 34.6 25.8Z" />
+            <path d="M29.8 25.8C29 20.4 31.6 15.6 36.1 13.7L39.1 15.1C35.7 18.1 34.4 21.6 34.6 25.8Z" transform="rotate(72 32 32)" />
+            <path d="M29.8 25.8C29 20.4 31.6 15.6 36.1 13.7L39.1 15.1C35.7 18.1 34.4 21.6 34.6 25.8Z" transform="rotate(144 32 32)" />
+            <path d="M29.8 25.8C29 20.4 31.6 15.6 36.1 13.7L39.1 15.1C35.7 18.1 34.4 21.6 34.6 25.8Z" transform="rotate(216 32 32)" />
+            <path d="M29.8 25.8C29 20.4 31.6 15.6 36.1 13.7L39.1 15.1C35.7 18.1 34.4 21.6 34.6 25.8Z" transform="rotate(288 32 32)" />
+          </g>
+          <circle cx="32" cy="32" r="18.6" stroke="#C8CFD8" stroke-width="1.8" />
+          <circle cx="32" cy="32" r="7" fill="#16191D" stroke="#C8CFD8" stroke-width="1.3" />
+          <circle cx="32" cy="32" r="3.6" class="tire-nut" />
+          <circle cx="32" cy="32" r="1.3" fill="#F2F1EE" />
+        </svg>
         <div class="splash-name">debloat<span>-rs</span></div>
         <div class="splash-bar" aria-hidden="true"><span></span></div>
         <p class="splash-note">Preparando el equipo…</p>

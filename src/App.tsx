@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import * as Tooltip from "@radix-ui/react-tooltip";
-import { FolderOpen, RefreshCw } from "lucide-react";
-import { api, demoMode, type AppPackage, type BackupInfo, type Change, type ChromiumStatus, type DeviceInfo, type EdgeStatus, type ItemResult } from "./api";
-import { backupDate, errorText, plural } from "./lib/format";
-import { EASE } from "./lib/motion";
+import { FolderOpen, Pause, Play, RefreshCw } from "lucide-react";
+import { api, demoMode, type AppPackage, type BackupInfo, type Change, type ChromiumStatus, type DeviceInfo, type EdgeStatus, type ItemResult, type SystemMetrics } from "./api";
+import { backupDate, errorText, formatBytes, plural } from "./lib/format";
+import { applyMotion, EASE, MotionPrefContext, readMotion, rememberMotion, type MotionPref } from "./lib/motion";
 import { rememberWelcome, welcomeSeen } from "./lib/onboarding";
 import { dismissSplash } from "./lib/splash";
 import { applyTheme, readTheme, rememberTheme, type ThemePref } from "./lib/theme";
@@ -16,6 +16,7 @@ import { BackupsView } from "./components/BackupsView";
 import { ChangesView } from "./components/ChangesView";
 import { CommandPalette } from "./components/CommandPalette";
 import { ConfirmDialog, type ConfirmRequest } from "./components/ConfirmDialog";
+import { MonitorView, type TelemetryPoint } from "./components/MonitorView";
 import { ProgressOverlay, type Progress } from "./components/ProgressOverlay";
 import { SectionHeader, type Stat } from "./components/SectionHeader";
 import { Sidebar } from "./components/Sidebar";
@@ -37,6 +38,7 @@ function initialView(): View {
 export default function App() {
   const [view, setView] = useState<View>(initialView);
   const [theme, setTheme] = useState<ThemePref>(readTheme);
+  const [motionPref, setMotionPref] = useState<MotionPref>(readMotion);
   const [changes, setChanges] = useState<Change[] | null>(null);
   const [changesError, setChangesError] = useState<string | null>(null);
   const [maximo, setMaximo] = useState(true);
@@ -62,6 +64,12 @@ export default function App() {
   const [backupsError, setBackupsError] = useState<string | null>(null);
   const [backupsLoading, setBackupsLoading] = useState(false);
 
+  const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
+  const [metricsHistory, setMetricsHistory] = useState<TelemetryPoint[]>([]);
+  const [metricsLoading, setMetricsLoading] = useState(false);
+  const [metricsError, setMetricsError] = useState<string | null>(null);
+  const [monitorPaused, setMonitorPaused] = useState(false);
+
   const [dialog, setDialog] = useState<ConfirmRequest | null>(null);
   const [progress, setProgress] = useState<Progress | null>(() =>
     CAPTURE.get("progreso") === "1"
@@ -78,11 +86,11 @@ export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteInstant, setPaletteInstant] = useState(false);
   const toastSeq = useRef(0);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = motionPref === "reduced";
 
   const locked = operation !== null;
   const scanning = operation === "scan";
-  const busy = locked || appsLoading || edgeLoading || chromiumLoading || backupsLoading;
+  const busy = locked || appsLoading || edgeLoading || chromiumLoading || backupsLoading || metricsLoading;
 
   useEffect(() => {
     applyTheme(theme);
@@ -114,9 +122,18 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [locked, dialog, progress]);
 
+  useEffect(() => {
+    applyMotion(motionPref);
+  }, [motionPref]);
+
   function changeTheme(pref: ThemePref) {
     rememberTheme(pref);
     setTheme(pref);
+  }
+
+  function changeMotion(pref: MotionPref) {
+    rememberMotion(pref);
+    setMotionPref(pref);
   }
 
   function closeWelcome() {
@@ -255,12 +272,36 @@ export default function App() {
     }
   }, [view, backups, backupsLoading, backupsError, locked, loadBackups]);
 
+  const loadMetrics = useCallback(async () => {
+    setMetricsLoading(true);
+    setMetricsError(null);
+    try {
+      const next = await api.systemMetrics();
+      setMetrics(next);
+      setMetricsHistory((prev) => [...prev.slice(-23), { cpu: next.cpuPercent, ram: next.ramPercent }]);
+    } catch (error) {
+      setMetricsError(errorText(error));
+    } finally {
+      setMetricsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (view !== "monitor" || locked) return;
+    void loadMetrics();
+    if (monitorPaused) return;
+    const timer = window.setInterval(() => {
+      void loadMetrics();
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [view, monitorPaused, locked, loadMetrics]);
+
   const changeById = useMemo(() => {
     return new Map((changes ?? []).map((change) => [change.id, change]));
   }, [changes]);
 
   const groupChanges = useMemo(() => {
-    if (view === "apps" || view === "backups") return [];
+    if (view === "apps" || view === "backups" || view === "monitor") return [];
     return (changes ?? []).filter((change) => change.group === view);
   }, [changes, view]);
 
@@ -279,6 +320,7 @@ export default function App() {
       tasks: 0,
       privacy: 0,
       apps: selectedApps.size,
+      monitor: 0,
       backups: 0,
     };
     for (const change of changes ?? []) {
@@ -294,6 +336,22 @@ export default function App() {
         { label: "Instaladas", value: apps === null ? "…" : list.length },
         { label: "Sugeridas", value: apps === null ? "…" : list.filter((app) => app.suggested).length },
         { label: "Seleccionadas", value: selectedApps.size, accent: selectedApps.size > 0 },
+      ];
+    }
+    if (view === "monitor") {
+      return [
+        { label: "CPU", value: metrics ? `${Math.round(metrics.cpuPercent)} %` : "…" },
+        {
+          label: "RAM",
+          value: metrics
+            ? `${formatBytes(metrics.ramUsedBytes)} / ${formatBytes(metrics.ramTotalBytes)}`
+            : "…",
+        },
+        {
+          label: "Servicios activos",
+          value: metrics ? metrics.runningServices : "…",
+          accent: Boolean(metrics),
+        },
       ];
     }
     if (view === "backups") {
@@ -313,7 +371,7 @@ export default function App() {
       { label: "Ya optimizados", value: changes === null ? "…" : groupChanges.length - pendingCount },
       { label: "Seleccionados", value: selectedCount, accent: selectedCount > 0 },
     ];
-  }, [view, apps, selectedApps, backups, groupChanges, selected, changes]);
+  }, [view, apps, selectedApps, backups, metrics, groupChanges, selected, changes]);
 
   async function setMaximoAndScan(value: boolean) {
     setMaximo(value);
@@ -655,7 +713,7 @@ export default function App() {
       onClick={() => void runScan(maximo)}
       disabled={locked}
     >
-      <RefreshCw className={`size-3.5 ${scanning ? "animate-spin motion-reduce:animate-none" : ""}`} />
+      <RefreshCw className={`size-3.5 ${scanning ? "animate-spin" : ""}`} />
       Volver a escanear
     </Button>
   );
@@ -672,9 +730,32 @@ export default function App() {
         }}
         disabled={locked || appsLoading || edgeLoading || chromiumLoading}
       >
-        <RefreshCw className={`size-3.5 ${appsLoading || edgeLoading || chromiumLoading ? "animate-spin motion-reduce:animate-none" : ""}`} />
+        <RefreshCw className={`size-3.5 ${appsLoading || edgeLoading || chromiumLoading ? "animate-spin" : ""}`} />
         Volver a cargar
       </Button>
+    );
+  } else if (view === "monitor") {
+    headerAction = (
+      <div className="flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setMonitorPaused((p) => !p)}
+          disabled={locked}
+        >
+          {monitorPaused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
+          {monitorPaused ? "Reanudar" : "Pausar"}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => void loadMetrics()}
+          disabled={locked || metricsLoading}
+        >
+          <RefreshCw className={`size-3.5 ${metricsLoading ? "animate-spin" : ""}`} />
+          Actualizar
+        </Button>
+      </div>
     );
   } else if (view === "backups") {
     headerAction = (
@@ -698,7 +779,7 @@ export default function App() {
             onSecondary: () => void loadApps(true),
           }
         : null
-      : view !== "backups" && selectedIds.length > 0
+      : view !== "backups" && view !== "monitor" && selectedIds.length > 0
         ? {
             title: plural(selectedIds.length, "cambio seleccionado", "cambios seleccionados"),
             hint:
@@ -714,8 +795,9 @@ export default function App() {
         : null;
 
   return (
-    <MotionConfig reducedMotion="user">
-      <Tooltip.Provider delayDuration={250}>
+    <MotionPrefContext.Provider value={reduceMotion}>
+      <MotionConfig reducedMotion={reduceMotion ? "always" : "never"}>
+        <Tooltip.Provider delayDuration={250}>
         <div className="app-shell flex h-screen flex-col overflow-hidden bg-canvas">
           <Titlebar
             locked={locked}
@@ -732,6 +814,8 @@ export default function App() {
               counts={counts}
               theme={theme}
               onTheme={changeTheme}
+              animations={!reduceMotion}
+              onAnimations={(on) => changeMotion(on ? "full" : "reduced")}
               onHelp={() => setWelcome(true)}
               device={device}
               busy={busy}
@@ -748,10 +832,10 @@ export default function App() {
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                   key={view}
-                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-                  transition={{ duration: 0.15, ease: EASE }}
+                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.988, y: 6 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.992, y: -4 }}
+                  transition={{ duration: 0.16, ease: EASE }}
                   className="flex min-h-0 flex-1 flex-col"
                 >
                   {view === "apps" ? (
@@ -778,6 +862,15 @@ export default function App() {
                       chromiumError={chromiumError}
                       onInstallChromium={askInstallChromium}
                       onReloadChromium={() => void loadChromium()}
+                    />
+                  ) : view === "monitor" ? (
+                    <MonitorView
+                      metrics={metrics}
+                      history={metricsHistory}
+                      error={metricsError}
+                      paused={monitorPaused}
+                      onRefresh={() => void loadMetrics()}
+                      onGoToServices={() => setView("services")}
                     />
                   ) : view === "backups" ? (
                     <BackupsView
@@ -833,6 +926,7 @@ export default function App() {
             selected={selected}
             maximo={maximo}
             theme={theme}
+            animations={!reduceMotion}
             edgeStatus={edgeStatus}
             chromiumStatus={chromiumStatus}
             onNavigate={setView}
@@ -840,6 +934,7 @@ export default function App() {
             onRescan={() => void runScan(maximo)}
             onToggleMaximo={() => void setMaximoAndScan(!maximo)}
             onTheme={changeTheme}
+            onToggleAnimations={() => changeMotion(reduceMotion ? "full" : "reduced")}
             onOpenBackupsFolder={() => void openBackupsFolder()}
             onRemoveEdge={askRemoveEdge}
             onInstallChromium={askInstallChromium}
@@ -860,5 +955,6 @@ export default function App() {
         </div>
       </Tooltip.Provider>
     </MotionConfig>
+    </MotionPrefContext.Provider>
   );
 }

@@ -1,9 +1,9 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
 import * as Tooltip from "@radix-ui/react-tooltip";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { Info } from "lucide-react";
-import { EASE } from "../lib/motion";
+import { EASE, useReducedMotion } from "../lib/motion";
 
 type Variant = "primary" | "outline" | "ghost" | "quiet" | "danger";
 type Size = "sm" | "md";
@@ -32,7 +32,7 @@ export function Button({ variant = "ghost", size = "md", className = "", ...prop
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center rounded-[6px] transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.985] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 ${variants[variant]} ${variant === "quiet" ? "h-8 text-xs" : sizes[size]} ${className}`}
+      className={`inline-flex items-center justify-center rounded-[6px] transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-40 ${variants[variant]} ${variant === "quiet" ? "h-8 text-xs" : sizes[size]} ${className}`}
       {...props}
     />
   );
@@ -56,7 +56,7 @@ export function Checkbox({ checked, onCheckedChange, disabled, label, id }: Chec
       onCheckedChange={(value) => onCheckedChange(value === true)}
       disabled={disabled}
       aria-label={label}
-      className="grid size-4 shrink-0 place-items-center rounded-[4px] border border-line-strong bg-canvas transition-[background-color,border-color,transform] duration-150 active:scale-[0.94] motion-reduce:active:scale-100 data-[state=checked]:border-accent data-[state=checked]:bg-accent disabled:opacity-40"
+      className="grid size-4 shrink-0 place-items-center rounded-[4px] border border-line-strong bg-canvas transition-[background-color,border-color,transform] duration-150 active:scale-[0.94] data-[state=checked]:border-accent data-[state=checked]:bg-accent disabled:opacity-40"
     >
       <CheckboxPrimitive.Indicator>
         <svg viewBox="0 0 12 12" className="size-3 text-on-accent" fill="none" aria-hidden="true">

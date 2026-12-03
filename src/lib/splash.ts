@@ -1,6 +1,6 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-const MIN_VISIBLE_MS = 400;
+const MIN_VISIBLE_MS = 780;
 const MAX_VISIBLE_MS = 2200;
 const FADE_MS = 350;
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { EASE } from "../lib/motion";
+import { AnimatePresence, motion } from "framer-motion";
+import { EASE, useReducedMotion } from "../lib/motion";
 
 export interface Stat {
   label: string;

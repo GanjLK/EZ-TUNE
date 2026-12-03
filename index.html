@@ -16,9 +16,14 @@
         var light =
           pref === "light" ||
           (pref !== "dark" && window.matchMedia("(prefers-color-scheme: light)").matches);
+        var motion = "full";
+        try {
+          if (localStorage.getItem("eztune-animaciones") === "reduced") motion = "reduced";
+        } catch (e) {}
         var root = document.documentElement;
         root.dataset.theme = light ? "light" : "dark";
         root.dataset.splash = light ? "light" : "dark";
+        root.dataset.motion = motion;
         root.style.colorScheme = light ? "light" : "dark";
       })();
     </script>
@@ -48,10 +53,22 @@
         align-items: center;
         gap: 14px;
       }
+      .splash-wheel-wrap {
+        width: 64px;
+        height: 64px;
+        animation: splash-zoom-in 520ms cubic-bezier(0.23, 1, 0.32, 1) both;
+        transition:
+          transform 340ms cubic-bezier(0.23, 1, 0.32, 1),
+          opacity 300ms cubic-bezier(0.23, 1, 0.32, 1);
+      }
+      #splash.splash-out .splash-wheel-wrap {
+        transform: scale(1.26);
+        opacity: 0;
+      }
       .splash-wheel {
-        width: 60px;
-        height: 60px;
-        animation: splash-spin 1.4s linear infinite;
+        width: 64px;
+        height: 64px;
+        animation: splash-spin 1.15s linear infinite;
       }
       .splash-wheel .tire-band {
         stroke: #d92632;
@@ -69,6 +86,7 @@
         font-size: 20px;
         font-weight: 700;
         letter-spacing: -0.02em;
+        animation: splash-rise 360ms cubic-bezier(0.23, 1, 0.32, 1) 120ms both;
       }
       .splash-name span {
         color: #ff6b74;
@@ -82,6 +100,7 @@
         overflow: hidden;
         border-radius: 2px;
         background: rgb(255 255 255 / 0.14);
+        animation: splash-rise 360ms cubic-bezier(0.23, 1, 0.32, 1) 180ms both;
       }
       html[data-splash="light"] .splash-bar {
         background: rgb(20 22 25 / 0.14);
@@ -101,9 +120,34 @@
         margin: 0;
         font-size: 12px;
         color: #a4acb6;
+        animation: splash-rise 360ms cubic-bezier(0.23, 1, 0.32, 1) 240ms both;
       }
       html[data-splash="light"] .splash-note {
         color: #474d56;
+      }
+      @keyframes splash-zoom-in {
+        0% {
+          opacity: 0;
+          transform: scale(0.62) rotate(-135deg);
+        }
+        70% {
+          opacity: 1;
+          transform: scale(1.05) rotate(0deg);
+        }
+        100% {
+          opacity: 1;
+          transform: scale(1) rotate(0deg);
+        }
+      }
+      @keyframes splash-rise {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
       }
       @keyframes splash-spin {
         to {
@@ -123,17 +167,24 @@
           opacity: 0.4;
         }
       }
-      @media (prefers-reduced-motion: reduce) {
-        #splash {
-          transition-duration: 200ms;
-        }
-        .splash-wheel {
-          animation: splash-pulse 1.8s ease-in-out infinite;
-        }
-        .splash-bar span {
-          width: 100%;
-          animation: splash-pulse 1.8s ease-in-out infinite;
-        }
+      html[data-motion="reduced"] #splash {
+        transition-duration: 200ms;
+      }
+      html[data-motion="reduced"] .splash-wheel-wrap,
+      html[data-motion="reduced"] .splash-name,
+      html[data-motion="reduced"] .splash-bar,
+      html[data-motion="reduced"] .splash-note {
+        animation: none;
+      }
+      html[data-motion="reduced"] #splash.splash-out .splash-wheel-wrap {
+        transform: none;
+      }
+      html[data-motion="reduced"] .splash-wheel {
+        animation: splash-pulse 1.8s ease-in-out infinite;
+      }
+      html[data-motion="reduced"] .splash-bar span {
+        width: 100%;
+        animation: splash-pulse 1.8s ease-in-out infinite;
       }
     </style>
   </head>
@@ -141,24 +192,26 @@
   <body>
     <div id="splash" role="status">
       <div class="splash-inner">
-        <svg viewBox="0 0 64 64" class="splash-wheel" fill="none" aria-hidden="true">
-          <circle cx="32" cy="32" r="30" fill="#111316" />
-          <circle cx="32" cy="32" r="29.2" stroke="#2E353E" stroke-width="1.5" />
-          <circle cx="32" cy="32" r="24.2" class="tire-band" stroke-width="3.2" stroke-dasharray="44 32.03" stroke-dashoffset="11" stroke-linecap="round" />
-          <circle cx="32" cy="32" r="24.2" stroke="#303843" stroke-width="1.2" stroke-dasharray="4 72.03" stroke-dashoffset="-47" stroke-linecap="round" />
-          <circle cx="32" cy="32" r="19" fill="#090A0C" />
-          <g fill="#F2F1EE">
-            <path d="M29.8 25.8C29 20.4 31.6 15.6 36.1 13.7L39.1 15.1C35.7 18.1 34.4 21.6 34.6 25.8Z" />
-            <path d="M29.8 25.8C29 20.4 31.6 15.6 36.1 13.7L39.1 15.1C35.7 18.1 34.4 21.6 34.6 25.8Z" transform="rotate(72 32 32)" />
-            <path d="M29.8 25.8C29 20.4 31.6 15.6 36.1 13.7L39.1 15.1C35.7 18.1 34.4 21.6 34.6 25.8Z" transform="rotate(144 32 32)" />
-            <path d="M29.8 25.8C29 20.4 31.6 15.6 36.1 13.7L39.1 15.1C35.7 18.1 34.4 21.6 34.6 25.8Z" transform="rotate(216 32 32)" />
-            <path d="M29.8 25.8C29 20.4 31.6 15.6 36.1 13.7L39.1 15.1C35.7 18.1 34.4 21.6 34.6 25.8Z" transform="rotate(288 32 32)" />
-          </g>
-          <circle cx="32" cy="32" r="18.6" stroke="#C8CFD8" stroke-width="1.8" />
-          <circle cx="32" cy="32" r="7" fill="#16191D" stroke="#C8CFD8" stroke-width="1.3" />
-          <circle cx="32" cy="32" r="3.6" class="tire-nut" />
-          <circle cx="32" cy="32" r="1.3" fill="#F2F1EE" />
-        </svg>
+        <div class="splash-wheel-wrap">
+          <svg viewBox="0 0 64 64" class="splash-wheel" fill="none" aria-hidden="true">
+            <circle cx="32" cy="32" r="30" fill="#111316" />
+            <circle cx="32" cy="32" r="29.2" stroke="#2E353E" stroke-width="1.5" />
+            <circle cx="32" cy="32" r="24.2" class="tire-band" stroke-width="3.2" stroke-dasharray="44 32.03" stroke-dashoffset="11" stroke-linecap="round" />
+            <circle cx="32" cy="32" r="24.2" stroke="#303843" stroke-width="1.2" stroke-dasharray="4 72.03" stroke-dashoffset="-47" stroke-linecap="round" />
+            <circle cx="32" cy="32" r="19" fill="#090A0C" />
+            <g fill="#F2F1EE">
+              <path d="M29.8 25.8C29 20.4 31.6 15.6 36.1 13.7L39.1 15.1C35.7 18.1 34.4 21.6 34.6 25.8Z" />
+              <path d="M29.8 25.8C29 20.4 31.6 15.6 36.1 13.7L39.1 15.1C35.7 18.1 34.4 21.6 34.6 25.8Z" transform="rotate(72 32 32)" />
+              <path d="M29.8 25.8C29 20.4 31.6 15.6 36.1 13.7L39.1 15.1C35.7 18.1 34.4 21.6 34.6 25.8Z" transform="rotate(144 32 32)" />
+              <path d="M29.8 25.8C29 20.4 31.6 15.6 36.1 13.7L39.1 15.1C35.7 18.1 34.4 21.6 34.6 25.8Z" transform="rotate(216 32 32)" />
+              <path d="M29.8 25.8C29 20.4 31.6 15.6 36.1 13.7L39.1 15.1C35.7 18.1 34.4 21.6 34.6 25.8Z" transform="rotate(288 32 32)" />
+            </g>
+            <circle cx="32" cy="32" r="18.6" stroke="#C8CFD8" stroke-width="1.8" />
+            <circle cx="32" cy="32" r="7" fill="#16191D" stroke="#C8CFD8" stroke-width="1.3" />
+            <circle cx="32" cy="32" r="3.6" class="tire-nut" />
+            <circle cx="32" cy="32" r="1.3" fill="#F2F1EE" />
+          </svg>
+        </div>
         <div class="splash-name">EZ<span>-Tune</span></div>
         <div class="splash-bar" aria-hidden="true"><span></span></div>
         <p class="splash-note">Preparando el equipo…</p>

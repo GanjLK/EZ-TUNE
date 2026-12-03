@@ -1,4 +1,4 @@
-export type View = "services" | "tasks" | "privacy" | "apps" | "backups";
+export type View = "services" | "tasks" | "privacy" | "apps" | "monitor" | "backups";
 
 export const SECTION_META: Record<View, { title: string; description: string; nav: string }> = {
   services: {
@@ -24,6 +24,12 @@ export const SECTION_META: Record<View, { title: string; description: string; na
     nav: "Apps",
     description:
       "Una app preinstalada viene con Windows y no siempre la usas. Puedes quitarla de tu cuenta para dejar el menú de inicio más limpio; la Store te deja instalarla otra vez.",
+  },
+  monitor: {
+    title: "Rendimiento",
+    nav: "Rendimiento",
+    description:
+      "Uso en vivo de procesador, memoria RAM, espacio en disco y servicios activos en tu equipo.",
   },
   backups: {
     title: "Respaldos",

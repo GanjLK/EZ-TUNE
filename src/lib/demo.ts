@@ -8,6 +8,7 @@ import type {
   DeviceInfo,
   EdgeStatus,
   ItemResult,
+  SystemMetrics,
 } from "../api";
 
 function change(
@@ -92,6 +93,54 @@ let chromiumState: ChromiumStatus = {
   version: null,
   path: null,
 };
+
+let demoTick = 0;
+
+function nextSystemMetrics(): SystemMetrics {
+  demoTick += 1;
+  const cpuPercent = Number((16 + Math.sin(demoTick * 0.7) * 8 + (demoTick % 3) * 1.4).toFixed(1));
+  const ramTotalBytes = 16 * 1024 * 1024 * 1024;
+  const ramPercent = Number((44 + Math.cos(demoTick * 0.4) * 3.5).toFixed(1));
+  const ramUsedBytes = Math.round((ramTotalBytes * ramPercent) / 100);
+  const services = [
+    { name: "DiagTrack", displayName: "Experiencias del usuario y telemetría asociadas", pid: 3412, optimizable: true },
+    { name: "SysMain", displayName: "SysMain", pid: 2916, optimizable: true },
+    { name: "Spooler", displayName: "Cola de impresión", pid: 3880, optimizable: true },
+    { name: "WSearch", displayName: "Windows Search", pid: 5120, optimizable: true },
+    { name: "WerSvc", displayName: "Servicio de informes de errores de Windows", pid: 4418, optimizable: true },
+    { name: "Audiosrv", displayName: "Audio de Windows", pid: 2640, optimizable: false },
+    { name: "WlanSvc", displayName: "Configuración automática de WLAN", pid: 2248, optimizable: false },
+    { name: "Dhcp", displayName: "Cliente DHCP", pid: 1844, optimizable: false },
+    { name: "EventLog", displayName: "Registro de eventos de Windows", pid: 1412, optimizable: false },
+    { name: "Schedule", displayName: "Programador de tareas", pid: 1520, optimizable: false },
+  ];
+  return {
+    cpuPercent,
+    ramUsedBytes,
+    ramTotalBytes,
+    ramPercent,
+    uptimeSecs: 14520 + demoTick * 2,
+    runningServices: services.length,
+    totalServices: 214,
+    disks: [
+      {
+        drive: "C:\\",
+        totalBytes: 476 * 1024 * 1024 * 1024,
+        usedBytes: 218 * 1024 * 1024 * 1024,
+        freeBytes: 258 * 1024 * 1024 * 1024,
+        percent: 45.8,
+      },
+      {
+        drive: "D:\\",
+        totalBytes: 931 * 1024 * 1024 * 1024,
+        usedBytes: 310 * 1024 * 1024 * 1024,
+        freeBytes: 621 * 1024 * 1024 * 1024,
+        percent: 33.3,
+      },
+    ],
+    services,
+  };
+}
 
 const RESTORE_LOG = [
   "Restaurado: servicios y tareas de Windows.",
@@ -193,5 +242,6 @@ export const demo = {
       "Ungoogled Chromium listo (131.0.6778.108).",
     ];
   },
+  systemMetrics: async () => nextSystemMetrics(),
   onProgress,
 };

@@ -6,6 +6,7 @@ mod catalog;
 mod chromium;
 mod commands;
 mod edge;
+mod monitor;
 mod plan;
 mod system;
 
@@ -29,6 +30,7 @@ fn main() {
             commands::remove_edge,
             commands::chromium_status,
             commands::install_chromium,
+            commands::system_metrics,
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar la ventana");

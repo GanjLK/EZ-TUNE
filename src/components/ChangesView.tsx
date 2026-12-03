@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import * as Switch from "@radix-ui/react-switch";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
   ChevronDown,
@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import type { Change, Group, ItemResult, Risk } from "../api";
 import { normalize } from "../lib/format";
-import { EASE } from "../lib/motion";
+import { EASE, useReducedMotion } from "../lib/motion";
 import { SECTION_META } from "../views";
 import { ListSkeleton } from "./Skeletons";
 import { EmptyState, ErrorBanner } from "./States";

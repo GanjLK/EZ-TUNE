@@ -124,14 +124,14 @@
 @keyframes panel-in {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.985);
+    transform: translateY(8px) scale(0.95);
   }
 }
 
 @keyframes panel-out {
   to {
     opacity: 0;
-    transform: translateY(4px) scale(0.985);
+    transform: translateY(4px) scale(0.965);
   }
 }
 
@@ -181,10 +181,24 @@
   }
 }
 
+@keyframes app-shell-zoom {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+@keyframes app-aside-in {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+}
+
 @keyframes app-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
 }
 
@@ -247,7 +261,18 @@
   }
 
   .tire-hover:hover {
-    transform: rotate(45deg);
+    transform: scale(1.06) rotate(45deg);
+  }
+
+  .card-lift {
+    transition:
+      transform 180ms var(--ease-out-strong),
+      border-color 180ms var(--ease-out-strong);
+  }
+
+  .card-lift:hover {
+    transform: translateY(-1px);
+    border-color: var(--line-strong);
   }
 }
 
@@ -284,50 +309,60 @@
   opacity: 1;
 }
 
-.app-ready .app-shell > aside,
-.app-ready .app-shell > main {
-  animation: app-in 320ms var(--ease-out-strong) both;
+.app-ready .app-shell {
+  opacity: 1;
+  animation: app-shell-zoom 340ms var(--ease-out-strong) both;
 }
 
-.app-ready .app-shell > main {
-  animation-delay: 70ms;
+.app-ready .app-shell > div > aside {
+  animation: app-aside-in 280ms var(--ease-out-strong) 40ms both;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .overlay-motion,
-  .panel-host,
-  .panel-host .panel-body,
-  .tip-motion {
-    animation: none;
-  }
+.app-ready .app-shell > div > main {
+  animation: app-in 320ms var(--ease-out-strong) 80ms both;
+}
 
-  /* Sin barrido, el avance se marca con un pulso de opacidad (solo compositor). */
-  .progress-sweep {
-    width: 100%;
-    transform: none;
-    animation: progress-pulse 1.8s ease-in-out infinite;
-  }
+:root[data-motion="reduced"] .overlay-motion,
+:root[data-motion="reduced"] .panel-host,
+:root[data-motion="reduced"] .panel-host .panel-body,
+:root[data-motion="reduced"] .tip-motion,
+:root[data-motion="reduced"] .animate-spin,
+:root[data-motion="reduced"] .animate-pulse {
+  animation: none;
+}
 
-  .progress-ring-spin {
-    display: none;
-  }
+/* Sin barrido, el avance se marca con un pulso de opacidad (solo compositor). */
+:root[data-motion="reduced"] .progress-sweep {
+  width: 100%;
+  transform: none;
+  animation: progress-pulse 1.8s ease-in-out infinite;
+}
 
-  .toast-timer {
-    animation: none;
-  }
+:root[data-motion="reduced"] .progress-ring-spin {
+  display: none;
+}
 
-  .progress-step-pulse,
-  .progress-halo {
-    animation: none;
-  }
+:root[data-motion="reduced"] .toast-timer,
+:root[data-motion="reduced"] .progress-step-pulse,
+:root[data-motion="reduced"] .progress-halo {
+  animation: none;
+}
 
-  .progress-halo {
-    opacity: 0.55;
-  }
+:root[data-motion="reduced"] .progress-halo {
+  opacity: 0.55;
+}
 
-  .app-ready .app-shell > aside,
-  .app-ready .app-shell > main {
-    animation: app-fade 160ms var(--ease-out-strong) both;
-    animation-delay: 0ms;
-  }
+:root[data-motion="reduced"] .tire-hover:hover,
+:root[data-motion="reduced"] .card-lift:hover,
+:root[data-motion="reduced"] button:active {
+  transform: none;
+}
+
+:root[data-motion="reduced"] .app-ready .app-shell {
+  animation: app-fade 160ms var(--ease-out-strong) both;
+}
+
+:root[data-motion="reduced"] .app-ready .app-shell > div > aside,
+:root[data-motion="reduced"] .app-ready .app-shell > div > main {
+  animation: none;
 }

@@ -1,5 +1,6 @@
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { RefreshCw, Trash2 } from "lucide-react";
+import { useReducedMotion } from "../lib/motion";
 import { Button } from "./ui";
 
 interface ActionBarProps {

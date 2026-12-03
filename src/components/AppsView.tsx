@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   CircleCheck,
   CircleX,
@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import type { AppPackage, ChromiumStatus, EdgeStatus, ItemResult } from "../api";
 import { normalize } from "../lib/format";
-import { EASE } from "../lib/motion";
+import { EASE, useReducedMotion } from "../lib/motion";
 import { ListSkeleton } from "./Skeletons";
 import { EmptyState, ErrorBanner } from "./States";
 import { Badge, Button, Checkbox } from "./ui";
@@ -222,7 +222,7 @@ function EdgeCard({
       <div
         role="status"
         aria-label="Comprobando el estado de Microsoft Edge"
-        className="flex items-center justify-between gap-4 rounded-[8px] border border-line bg-surface p-4 animate-pulse motion-reduce:animate-none"
+        className="flex items-center justify-between gap-4 rounded-[8px] border border-line bg-surface p-4 animate-pulse"
       >
         <div className="min-w-0 flex-1 space-y-2">
           <div className="h-3.5 w-36 rounded-sm bg-line" />
@@ -261,7 +261,7 @@ function EdgeCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.18, ease: EASE }}
       aria-label="Microsoft Edge"
-      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-[8px] border border-line bg-surface p-4"
+      className="card-lift flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-[8px] border border-line bg-surface p-4"
     >
       <div className="flex min-w-0 flex-1 items-start gap-3">
         <div className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-[6px] border border-line bg-canvas text-muted">
@@ -340,7 +340,7 @@ function ChromiumCard({
       <div
         role="status"
         aria-label="Comprobando el estado de Ungoogled Chromium"
-        className="flex items-center justify-between gap-4 rounded-[8px] border border-line bg-surface p-4 animate-pulse motion-reduce:animate-none"
+        className="flex items-center justify-between gap-4 rounded-[8px] border border-line bg-surface p-4 animate-pulse"
       >
         <div className="min-w-0 flex-1 space-y-2">
           <div className="h-3.5 w-40 rounded-sm bg-line" />
@@ -376,7 +376,7 @@ function ChromiumCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.18, ease: EASE, delay: reduce ? 0 : 0.04 }}
       aria-label="Ungoogled Chromium"
-      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-[8px] border border-line bg-surface p-4"
+      className="card-lift flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-[8px] border border-line bg-surface p-4"
     >
       <div className="flex min-w-0 flex-1 items-start gap-3">
         <div className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-[6px] border border-line bg-canvas text-muted">

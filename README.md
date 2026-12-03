@@ -18,13 +18,14 @@ Está construida en **Rust + Tauri 2** y **React + TypeScript**, corre elevada c
 | **Apps Appx** | Lista paquetes removibles de Microsoft Store de tu cuenta y permite quitarlos. | 28 prefijos sugeridos por defecto |
 | **Microsoft Edge** | Desinstala el navegador, desactiva sus servicios/tareas y bloquea su reinstalación en Windows Update. | Conserva WebView2 intacto |
 | **Ungoogled Chromium** | Descarga, instala o actualiza el navegador sin servicios de Google ni telemetría. | Vía `winget` (`eloston.ungoogled-chromium`) o GitHub Releases oficial |
+| **Rendimiento** | Monitor en vivo de CPU, memoria RAM, espacio en disco y servicios activos con filtro de optimizables. | Lectura nativa Win32 (`windows-sys`) sin PowerShell cada 2 s |
 
 ### Interfaz y experiencia de escritorio
 
 - **Ventana sin marco con barra integrada**: arrastre nativo, doble clic para maximizar y controles de Windows 11.
 - **Paleta de comandos (`Ctrl+K`)**: busca secciones, acciones o cualquiera de los cambios escaneados y altérnalos sin soltar el teclado.
 - **Progreso real**: indicador en la app conectado al backend (`apply-progress`) y progreso sincronizado en el icono de la barra de tareas de Windows.
-- **Temas y accesibilidad**: modo oscuro, modo claro o automático del sistema, navegación completa por teclado y respeto a `prefers-reduced-motion`.
+- **Temas y animaciones independientes**: modo oscuro, claro o del sistema, navegación por teclado y control propio de **Animaciones** (en la barra lateral y en `Ctrl+K`) independiente de la configuración de Windows.
 
 ---
 
@@ -132,6 +133,7 @@ debloat-rs/
 │   │   ├── CommandPalette.tsx   Paleta de comandos y búsqueda global (Ctrl+K)
 │   │   ├── ChangesView.tsx      Servicios, tareas programadas y privacidad
 │   │   ├── AppsView.tsx         Apps Appx, Microsoft Edge y Ungoogled Chromium
+│   │   ├── MonitorView.tsx      Rendimiento en vivo (CPU, RAM, discos y servicios)
 │   │   ├── BackupsView.tsx      Lista y restauración de respaldos JSON
 │   │   └── ProgressOverlay.tsx  Progreso en tiempo real y barra de tareas
 │   └── lib/demo.ts              Simulación en navegador fuera de Tauri
@@ -143,6 +145,7 @@ debloat-rs/
 │   ├── src/appx.rs              Listado y eliminación de paquetes Appx
 │   ├── src/edge.rs              Desinstalación de Edge y bloqueo en Update
 │   ├── src/chromium.rs          Instalación/actualización de Ungoogled Chromium
+│   ├── src/monitor.rs           Telemetría Win32 (CPU, RAM, discos, servicios)
 │   └── src/commands.rs          Comandos Tauri expuestos al frontend
 ├── docs/investigacion/          Notas comparativas de scripts y playbooks
 └── docs/img/                    Gráficos SVG del README

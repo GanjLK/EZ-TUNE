@@ -1,10 +1,10 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { getCurrentWindow, ProgressBarStatus } from "@tauri-apps/api/window";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { Archive, CircleAlert, CircleCheck, CircleX, LoaderCircle, RotateCcw } from "lucide-react";
 import { demoMode, onApplyProgress, type ApplyProgress } from "../api";
-import { EASE } from "../lib/motion";
+import { EASE, useReducedMotion } from "../lib/motion";
 import { Button } from "./ui";
 
 export interface ProgressSummary {
@@ -482,7 +482,7 @@ export function ProgressOverlay({ progress, onClose, onShowBackups }: ProgressOv
                         }`}
                       >
                         {running ? (
-                          <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />
+                          <LoaderCircle className="size-4 animate-spin" />
                         ) : hasErrors ? (
                           <CircleAlert className="size-4" />
                         ) : (

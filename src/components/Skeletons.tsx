@@ -1,6 +1,6 @@
 export function ListSkeleton({ rows = 6, label }: { rows?: number; label: string }) {
   return (
-    <div role="status" aria-label={label} className="animate-pulse space-y-0 motion-reduce:animate-none">
+    <div role="status" aria-label={label} className="animate-pulse space-y-0">
       <span className="sr-only">{label}</span>
       {Array.from({ length: rows }, (_, index) => (
         <div key={index} className="flex items-start gap-3 border-b border-line/70 py-3.5">
@@ -24,7 +24,7 @@ export function ListSkeleton({ rows = 6, label }: { rows?: number; label: string
 
 export function CardSkeleton({ cards = 3 }: { cards?: number }) {
   return (
-    <div role="status" aria-label="Leyendo los respaldos" className="grid animate-pulse gap-3 motion-reduce:animate-none sm:grid-cols-2">
+    <div role="status" aria-label="Leyendo los respaldos" className="grid animate-pulse gap-3 sm:grid-cols-2">
       <span className="sr-only">Leyendo los respaldos</span>
       {Array.from({ length: cards }, (_, index) => (
         <div key={index} className="rounded-lg border border-line bg-surface p-4">

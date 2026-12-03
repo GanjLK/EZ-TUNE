@@ -41,7 +41,7 @@ export function BackupsView({
               return (
                 <li
                   key={backup.path}
-                  className="flex flex-col rounded-lg border border-line bg-surface p-4"
+                  className="card-lift flex flex-col rounded-lg border border-line bg-surface p-4"
                 >
                   <div className="min-w-0">
                     <h2 className="text-[13px] font-medium leading-snug">

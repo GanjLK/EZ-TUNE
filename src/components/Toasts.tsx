@@ -1,6 +1,6 @@
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { CircleAlert, X } from "lucide-react";
-import { EASE } from "../lib/motion";
+import { EASE, useReducedMotion } from "../lib/motion";
 
 export interface Toast {
   id: number;

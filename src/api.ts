@@ -75,6 +75,33 @@ export interface ChromiumStatus {
   path: string | null;
 }
 
+export interface DiskMetric {
+  drive: string;
+  totalBytes: number;
+  usedBytes: number;
+  freeBytes: number;
+  percent: number;
+}
+
+export interface RunningService {
+  name: string;
+  displayName: string;
+  pid: number;
+  optimizable: boolean;
+}
+
+export interface SystemMetrics {
+  cpuPercent: number;
+  ramUsedBytes: number;
+  ramTotalBytes: number;
+  ramPercent: number;
+  uptimeSecs: number;
+  runningServices: number;
+  totalServices: number;
+  disks: DiskMetric[];
+  services: RunningService[];
+}
+
 export const api = {
   scan: (maximo: boolean) =>
     demoMode ? demo.scan() : invoke<Change[]>("scan", { maximo }),
@@ -100,4 +127,6 @@ export const api = {
     demoMode ? demo.chromiumStatus() : invoke<ChromiumStatus>("chromium_status"),
   installChromium: () =>
     demoMode ? demo.installChromium() : invoke<string[]>("install_chromium"),
+  systemMetrics: () =>
+    demoMode ? demo.systemMetrics() : invoke<SystemMetrics>("system_metrics"),
 };

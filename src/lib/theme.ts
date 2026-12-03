@@ -37,7 +37,7 @@ export function applyTheme(pref: ThemePref) {
   const changed = root.dataset.theme !== next;
   root.dataset.theme = next;
 
-  if (!changed || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!changed || root.dataset.motion === "reduced") return;
   root.classList.add("theme-transition");
   window.clearTimeout(transitionTimer);
   transitionTimer = window.setTimeout(

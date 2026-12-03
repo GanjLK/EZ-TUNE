@@ -8,6 +8,7 @@ use crate::backup;
 use crate::catalog::Risk;
 use crate::chromium;
 use crate::edge;
+use crate::monitor;
 use crate::plan::{self, Group, Snapshot};
 use crate::system;
 
@@ -92,6 +93,39 @@ pub struct ChromiumStatus {
     installed: bool,
     version: Option<String>,
     path: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiskMetric {
+    drive: String,
+    total_bytes: u64,
+    used_bytes: u64,
+    free_bytes: u64,
+    percent: f32,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunningService {
+    name: String,
+    display_name: String,
+    pid: u32,
+    optimizable: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemMetrics {
+    cpu_percent: f32,
+    ram_used_bytes: u64,
+    ram_total_bytes: u64,
+    ram_percent: f32,
+    uptime_secs: u64,
+    running_services: usize,
+    total_services: usize,
+    disks: Vec<DiskMetric>,
+    services: Vec<RunningService>,
 }
 
 impl Change {
@@ -318,6 +352,44 @@ pub async fn install_chromium() -> Result<Vec<String>, String> {
     blocking(chromium::install).await
 }
 
+#[tauri::command]
+pub async fn system_metrics() -> Result<SystemMetrics, String> {
+    blocking(|| {
+        let m = monitor::collect()?;
+        Ok(SystemMetrics {
+            cpu_percent: m.cpu_percent,
+            ram_used_bytes: m.ram_used_bytes,
+            ram_total_bytes: m.ram_total_bytes,
+            ram_percent: m.ram_percent,
+            uptime_secs: m.uptime_secs,
+            running_services: m.running_services,
+            total_services: m.total_services,
+            disks: m
+                .disks
+                .into_iter()
+                .map(|d| DiskMetric {
+                    drive: d.drive,
+                    total_bytes: d.total_bytes,
+                    used_bytes: d.used_bytes,
+                    free_bytes: d.free_bytes,
+                    percent: d.percent,
+                })
+                .collect(),
+            services: m
+                .services
+                .into_iter()
+                .map(|s| RunningService {
+                    name: s.name,
+                    display_name: s.display_name,
+                    pid: s.pid,
+                    optimizable: s.optimizable,
+                })
+                .collect(),
+        })
+    })
+    .await
+}
+
 async fn blocking<T: Send + 'static>(
     job: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
@@ -362,5 +434,36 @@ mod tests {
             serde_json::to_string(&status).unwrap(),
             r#"{"installed":true,"version":"131.0","path":"C:\\Program Files\\Chromium\\Application\\chrome.exe"}"#
         );
+    }
+
+    #[test]
+    fn system_metrics_usa_camel_case() {
+        let metrics = SystemMetrics {
+            cpu_percent: 12.5,
+            ram_used_bytes: 800,
+            ram_total_bytes: 1600,
+            ram_percent: 50.0,
+            uptime_secs: 3600,
+            running_services: 1,
+            total_services: 100,
+            disks: vec![DiskMetric {
+                drive: r"C:\".into(),
+                total_bytes: 1000,
+                used_bytes: 400,
+                free_bytes: 600,
+                percent: 40.0,
+            }],
+            services: vec![RunningService {
+                name: "DiagTrack".into(),
+                display_name: "Telemetría".into(),
+                pid: 420,
+                optimizable: true,
+            }],
+        };
+        let json = serde_json::to_string(&metrics).unwrap();
+        assert!(json.contains(r#""cpuPercent":12.5"#));
+        assert!(json.contains(r#""ramUsedBytes":800"#));
+        assert!(json.contains(r#""runningServices":1"#));
+        assert!(json.contains(r#""displayName":"Telemetría""#));
     }
 }

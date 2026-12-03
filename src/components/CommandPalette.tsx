@@ -6,6 +6,7 @@ import {
   CircleHelp,
   Compass,
   FolderOpen,
+  Gauge,
   Monitor,
   Moon,
   Package,
@@ -14,6 +15,7 @@ import {
   SearchX,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Sun,
   Trash2,
   Zap,
@@ -44,6 +46,7 @@ interface CommandPaletteProps {
   selected: Set<string>;
   maximo: boolean;
   theme: ThemePref;
+  animations: boolean;
   edgeStatus: EdgeStatus | null;
   chromiumStatus: ChromiumStatus | null;
   onNavigate: (view: View) => void;
@@ -51,6 +54,7 @@ interface CommandPaletteProps {
   onRescan: () => void;
   onToggleMaximo: () => void;
   onTheme: (pref: ThemePref) => void;
+  onToggleAnimations: () => void;
   onOpenBackupsFolder: () => void;
   onRemoveEdge: () => void;
   onInstallChromium: () => void;
@@ -65,6 +69,7 @@ export function CommandPalette({
   selected,
   maximo,
   theme,
+  animations,
   edgeStatus,
   chromiumStatus,
   onNavigate,
@@ -72,6 +77,7 @@ export function CommandPalette({
   onRescan,
   onToggleMaximo,
   onTheme,
+  onToggleAnimations,
   onOpenBackupsFolder,
   onRemoveEdge,
   onInstallChromium,
@@ -124,6 +130,15 @@ export function CommandPalette({
         keywords: "apps tienda store edge chromium navegador",
         icon: <Package className="size-4" />,
         run: () => onNavigate("apps"),
+      },
+      {
+        id: "nav:monitor",
+        group: "Secciones",
+        title: "Ir a Rendimiento",
+        subtitle: "CPU, memoria RAM, discos locales y servicios activos",
+        keywords: "rendimiento monitor cpu ram memoria disco servicios activos telemetria",
+        icon: <Gauge className="size-4" />,
+        run: () => onNavigate("monitor"),
       },
       {
         id: "nav:backups",
@@ -210,6 +225,16 @@ export function CommandPalette({
         icon: <Monitor className="size-4" />,
         run: () => onTheme("system"),
       },
+      {
+        id: "motion:toggle",
+        group: "Apariencia",
+        title: animations ? "Reducir animaciones" : "Activar animaciones",
+        subtitle: "Control propio de EZ-Tune, independiente de Windows",
+        badge: { text: animations ? "Activas" : "Reducidas", tone: animations ? "accent" : "neutral" },
+        keywords: "animaciones zoom movimiento motion velocidad",
+        icon: <Sparkles className="size-4" />,
+        run: onToggleAnimations,
+      },
     ];
 
     if (!edgeStatus || edgeStatus.installed || !edgeStatus.blocked) {
@@ -228,6 +253,7 @@ export function CommandPalette({
   }, [
     maximo,
     theme,
+    animations,
     edgeStatus,
     chromiumStatus,
     onNavigate,
@@ -238,6 +264,7 @@ export function CommandPalette({
     onOpenBackupsFolder,
     onHelp,
     onTheme,
+    onToggleAnimations,
   ]);
 
   const filtered = useMemo<PaletteItem[]>(() => {

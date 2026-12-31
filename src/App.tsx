@@ -676,13 +676,27 @@ export default function App() {
       const byId: Record<string, ItemResult> = {};
       for (const item of report.results) byId[item.id] = item;
       const ok = report.results.filter((item) => item.ok).length;
+      const appliedSet = new Set(ids);
       setResults((current) => ({ ...current, ...byId }));
-      setSelected((current) => {
-        const next = new Set(current);
-        for (const id of ids) next.delete(id);
-        return next;
-      });
       setBackups(null);
+      try {
+        const refreshed = await api.scan(maximo);
+        const pendingSet = new Set(refreshed.filter((change) => change.pending).map((change) => change.id));
+        setChanges(refreshed);
+        setSelected((current) => {
+          const next = new Set<string>();
+          for (const id of current) {
+            if (!appliedSet.has(id) && pendingSet.has(id)) next.add(id);
+          }
+          return next;
+        });
+      } catch {
+        setSelected((current) => {
+          const next = new Set(current);
+          for (const id of ids) next.delete(id);
+          return next;
+        });
+      }
       setProgress({
         kind: "apply",
         title: "Aplicando cambios",
@@ -922,6 +936,7 @@ export default function App() {
       void loadApps(false);
     } else if (kind === "edge") {
       void loadEdge();
+      void runScan(maximo);
     } else if (kind === "chromium") {
       void loadChromium();
     } else if (kind === "brave") {

@@ -38,7 +38,7 @@ function change(
   };
 }
 
-const CHANGES: Change[] = [
+let demoChanges: Change[] = [
   change("services", "DiagTrack", "Desactivar la telemetría de Windows", "Deja de enviar datos de uso y diagnóstico a Microsoft.", "safe", "Automático", "Desactivado"),
   change("services", "WerSvc", "Desactivar los informes de errores de Windows", "Envía a Microsoft los fallos de las aplicaciones. En manual solo arranca cuando ocurre uno.", "safe", "Automático", "Desactivado"),
   change("services", "PcaSvc", "Desactivar el Asistente de compatibilidad de programas", "Solo se inicia cuando hace falta. Deja de avisar y de aplicar arreglos a programas antiguos.", "safe", "Automático", "Desactivado"),
@@ -226,7 +226,7 @@ function onProgress(listener: Listener): Promise<() => void> {
 }
 
 async function apply(ids: string[]): Promise<ApplyReport> {
-  const selected = CHANGES.filter((item) => ids.includes(item.id));
+  const selected = demoChanges.filter((item) => ids.includes(item.id));
   const results: ItemResult[] = [];
   const log: string[] = [];
 
@@ -246,13 +246,17 @@ async function apply(ids: string[]): Promise<ApplyReport> {
     log.push(`${item.label}: ${item.after}`);
   }
 
+  demoChanges = demoChanges.map((item) =>
+    ids.includes(item.id) ? { ...item, before: item.after, pending: false, selected: false } : item,
+  );
+
   emit({ step: "apply", done: selected.length, total: selected.length, label: "" });
   emit({ step: "done", done: 0, total: 0, label: "" });
   return { results, log };
 }
 
 export const demo = {
-  scan: async () => CHANGES,
+  scan: async () => demoChanges.map((item) => ({ ...item })),
   apply,
   listBackups: async () => BACKUPS,
   restore: async () => RESTORE_LOG,

@@ -15,7 +15,7 @@ export interface ProgressSummary {
 }
 
 export interface Progress {
-  kind: "apply" | "restore" | "remove" | "edge" | "chromium" | "cleanup";
+  kind: "apply" | "restore" | "remove" | "edge" | "chromium" | "brave" | "cleanup";
   title: string;
   stage: "running" | "done";
   log: string[];
@@ -35,6 +35,7 @@ const RUNNING_TEXT: Record<Exclude<Progress["kind"], "apply">, string> = {
   remove: "Quitando las apps seleccionadas. Puede tardar un minuto.",
   edge: "Eliminando Microsoft Edge y bloqueando su reinstalación. WebView2 se mantiene intacto.",
   chromium: "Descargando e instalando Ungoogled Chromium. Puede tardar unos minutos según tu conexión.",
+  brave: "Descargando e instalando Brave. Puede tardar unos minutos según tu conexión.",
   cleanup: "Limpiando los archivos seleccionados. Los elementos en uso se omiten de forma segura.",
 };
 

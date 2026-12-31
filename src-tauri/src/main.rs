@@ -2,6 +2,7 @@
 
 mod appx;
 mod backup;
+mod brave;
 mod catalog;
 mod chromium;
 mod cleanup;
@@ -31,6 +32,8 @@ fn main() {
             commands::remove_edge,
             commands::chromium_status,
             commands::install_chromium,
+            commands::brave_status,
+            commands::install_brave,
             commands::system_metrics,
             commands::scan_cleanup,
             commands::run_cleanup,

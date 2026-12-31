@@ -5,6 +5,7 @@ use tauri::Emitter;
 
 use crate::appx;
 use crate::backup;
+use crate::brave;
 use crate::catalog::Risk;
 use crate::chromium;
 use crate::cleanup;
@@ -94,6 +95,15 @@ pub struct ChromiumStatus {
     installed: bool,
     version: Option<String>,
     path: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BraveStatus {
+    installed: bool,
+    version: Option<String>,
+    path: Option<String>,
+    debloated: bool,
 }
 
 #[derive(Serialize)]
@@ -415,6 +425,26 @@ pub async fn install_chromium() -> Result<Vec<String>, String> {
 }
 
 #[tauri::command]
+pub async fn brave_status() -> Result<BraveStatus, String> {
+    blocking(|| {
+        let status = brave::status();
+        Ok(BraveStatus {
+            installed: status.installed,
+            version: status.version,
+            path: status.path,
+            debloated: status.debloated,
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn install_brave(debloat: Option<bool>) -> Result<Vec<String>, String> {
+    let debloat = debloat.unwrap_or(true);
+    blocking(move || brave::install(debloat)).await
+}
+
+#[tauri::command]
 pub async fn system_metrics() -> Result<SystemMetrics, String> {
     blocking(|| {
         let m = monitor::collect()?;
@@ -554,5 +584,18 @@ mod tests {
         assert!(item_json.contains(r#""fileCount":3"#));
         assert!(res_json.contains(r#""freedBytes":1024"#));
         assert!(res_json.contains(r#""remainingBytes":0"#));
+    }
+
+    #[test]
+    fn brave_status_usa_camel_case() {
+        let status = BraveStatus {
+            installed: true,
+            version: Some("132.1.74.50".into()),
+            path: Some(r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe".into()),
+            debloated: true,
+        };
+        let json = serde_json::to_string(&status).unwrap();
+        assert!(json.contains(r#""installed":true"#));
+        assert!(json.contains(r#""debloated":true"#));
     }
 }

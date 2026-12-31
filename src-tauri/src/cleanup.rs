@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::{chromium, edge, system};
+use crate::{brave, chromium, edge, system};
 
 #[derive(Clone, Debug)]
 pub struct CleanupItem {
@@ -196,6 +196,21 @@ fn build_targets() -> Vec<Target> {
             title: "Perfil huérfano de Ungoogled Chromium",
             description: "Chromium no está instalado, pero quedaron su caché y perfil en AppData.",
             paths: vec![local_dir.join("Chromium")],
+            mode: Mode::RemoveDir,
+            suggested: false,
+            caution: true,
+            only_if_exists: true,
+        });
+    }
+
+    if !brave::status().installed
+        && let Some(profile) = brave::user_profile_dir()
+    {
+        targets.push(Target {
+            id: "brave_orphan",
+            title: "Perfil huérfano de Brave",
+            description: "Brave ya no está instalado, pero quedaron su caché y datos de usuario en AppData.",
+            paths: vec![profile],
             mode: Mode::RemoveDir,
             suggested: false,
             caution: true,

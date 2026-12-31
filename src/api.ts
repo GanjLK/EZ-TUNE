@@ -75,6 +75,13 @@ export interface ChromiumStatus {
   path: string | null;
 }
 
+export interface BraveStatus {
+  installed: boolean;
+  version: string | null;
+  path: string | null;
+  debloated: boolean;
+}
+
 export interface DiskMetric {
   drive: string;
   totalBytes: number;
@@ -146,6 +153,10 @@ export const api = {
     demoMode ? demo.chromiumStatus() : invoke<ChromiumStatus>("chromium_status"),
   installChromium: () =>
     demoMode ? demo.installChromium() : invoke<string[]>("install_chromium"),
+  braveStatus: () =>
+    demoMode ? demo.braveStatus() : invoke<BraveStatus>("brave_status"),
+  installBrave: (debloat = true) =>
+    demoMode ? demo.installBrave(debloat) : invoke<string[]>("install_brave", { debloat }),
   systemMetrics: () =>
     demoMode ? demo.systemMetrics() : invoke<SystemMetrics>("system_metrics"),
   scanCleanup: () =>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { FolderOpen, Pause, Play, RefreshCw } from "lucide-react";
-import { api, demoMode, type AppPackage, type BackupInfo, type Change, type ChromiumStatus, type CleanupItem, type CleanupResult, type DeviceInfo, type EdgeStatus, type ItemResult, type SystemMetrics } from "./api";
+import { api, demoMode, type AppPackage, type BackupInfo, type BraveStatus, type Change, type ChromiumStatus, type CleanupItem, type CleanupResult, type DeviceInfo, type EdgeStatus, type ItemResult, type SystemMetrics } from "./api";
 import { backupDate, errorText, formatBytes, plural } from "./lib/format";
 import { applyMotion, EASE, MotionPrefContext, readMotion, rememberMotion, type MotionPref } from "./lib/motion";
 import { rememberWelcome, welcomeSeen } from "./lib/onboarding";
@@ -26,7 +26,7 @@ import { Toasts, type Toast } from "./components/Toasts";
 import { WelcomeDialog } from "./components/WelcomeDialog";
 import { Button } from "./components/ui";
 
-type Operation = "scan" | "apply" | "restore" | "remove" | "edge" | "chromium" | "cleanup";
+type Operation = "scan" | "apply" | "restore" | "remove" | "edge" | "chromium" | "brave" | "cleanup";
 
 // Parámetros solo para capturas del README; en la app de Tauri nunca llegan.
 const CAPTURE = new URLSearchParams(window.location.search);
@@ -66,6 +66,10 @@ export default function App() {
   const [chromiumStatus, setChromiumStatus] = useState<ChromiumStatus | null>(null);
   const [chromiumLoading, setChromiumLoading] = useState(false);
   const [chromiumError, setChromiumError] = useState<string | null>(null);
+
+  const [braveStatus, setBraveStatus] = useState<BraveStatus | null>(null);
+  const [braveLoading, setBraveLoading] = useState(false);
+  const [braveError, setBraveError] = useState<string | null>(null);
 
   const [backups, setBackups] = useState<BackupInfo[] | null>(null);
   const [backupsError, setBackupsError] = useState<string | null>(null);
@@ -108,6 +112,7 @@ export default function App() {
     appsLoading ||
     edgeLoading ||
     chromiumLoading ||
+    braveLoading ||
     backupsLoading ||
     cleanupLoading ||
     metricsLoading;
@@ -227,6 +232,18 @@ export default function App() {
     }
   }, []);
 
+  const loadBrave = useCallback(async () => {
+    setBraveLoading(true);
+    setBraveError(null);
+    try {
+      setBraveStatus(await api.braveStatus());
+    } catch (error) {
+      setBraveError(errorText(error));
+    } finally {
+      setBraveLoading(false);
+    }
+  }, []);
+
   const loadApps = useCallback(
     async (preselect: boolean) => {
       setAppsLoading(true);
@@ -254,6 +271,7 @@ export default function App() {
       if (apps === null && !appsLoading && !appsError) void loadApps(true);
       if (edgeStatus === null && !edgeLoading && !edgeError) void loadEdge();
       if (chromiumStatus === null && !chromiumLoading && !chromiumError) void loadChromium();
+      if (braveStatus === null && !braveLoading && !braveError) void loadBrave();
     }
   }, [
     view,
@@ -266,10 +284,14 @@ export default function App() {
     chromiumStatus,
     chromiumLoading,
     chromiumError,
+    braveStatus,
+    braveLoading,
+    braveError,
     locked,
     loadApps,
     loadEdge,
     loadChromium,
+    loadBrave,
   ]);
 
   const loadBackups = useCallback(async () => {
@@ -848,6 +870,48 @@ export default function App() {
     }
   }
 
+  function askInstallBrave(debloat = true) {
+    const installed = braveStatus?.installed ?? false;
+    setDialog({
+      title: installed ? "Actualizar Brave" : "Instalar Brave",
+      description:
+        "Descarga e instala la última versión oficial de Brave, con bloqueo de anuncios y rastreadores integrado.",
+      points: [
+        "Usa winget (Brave.Brave) y, si no está disponible, el instalador silencioso oficial de GitHub Releases.",
+        "No modifica tus archivos ni otros navegadores del sistema.",
+        ...(debloat
+          ? [
+              "Aplica las políticas de debloat (desactiva Rewards, Wallet, VPN y Leo AI) guardando respaldo previo.",
+            ]
+          : []),
+      ],
+      confirmLabel: installed ? "Actualizar Brave" : "Instalar Brave",
+      onConfirm: () => void runInstallBrave(debloat),
+    });
+  }
+
+  async function runInstallBrave(debloat: boolean) {
+    setDialog(null);
+    setProgress({ kind: "brave", title: "Instalando Brave", stage: "running", log: [] });
+    setOperation("brave");
+    try {
+      const log = await api.installBrave(debloat);
+      if (debloat) setBackups(null);
+      setProgress({
+        kind: "brave",
+        title: "Instalando Brave",
+        stage: "done",
+        log,
+      });
+    } catch (error) {
+      const message = errorText(error);
+      setProgress(null);
+      toast(`No se pudo instalar Brave: ${message}`);
+    } finally {
+      setOperation(null);
+    }
+  }
+
   const closeProgress = useCallback(() => {
     const kind = progress?.kind;
     setProgress(null);
@@ -860,10 +924,13 @@ export default function App() {
       void loadEdge();
     } else if (kind === "chromium") {
       void loadChromium();
+    } else if (kind === "brave") {
+      void loadBrave();
+      void runScan(maximo);
     } else if (kind === "cleanup") {
       void loadCleanup(false);
     }
-  }, [progress, runScan, maximo, loadApps, loadEdge, loadChromium, loadCleanup]);
+  }, [progress, runScan, maximo, loadApps, loadEdge, loadChromium, loadBrave, loadCleanup]);
 
   async function openBackupsFolder() {
     try {
@@ -908,10 +975,11 @@ export default function App() {
           void loadApps(true);
           void loadEdge();
           void loadChromium();
+          void loadBrave();
         }}
-        disabled={locked || appsLoading || edgeLoading || chromiumLoading}
+        disabled={locked || appsLoading || edgeLoading || chromiumLoading || braveLoading}
       >
-        <RefreshCw className={`size-3.5 ${appsLoading || edgeLoading || chromiumLoading ? "animate-spin" : ""}`} />
+        <RefreshCw className={`size-3.5 ${appsLoading || edgeLoading || chromiumLoading || braveLoading ? "animate-spin" : ""}`} />
         Volver a cargar
       </Button>
     );
@@ -1057,6 +1125,7 @@ export default function App() {
                         void loadApps(true);
                         void loadEdge();
                         void loadChromium();
+                        void loadBrave();
                       }}
                       edgeStatus={edgeStatus}
                       edgeLoading={edgeLoading}
@@ -1068,6 +1137,11 @@ export default function App() {
                       chromiumError={chromiumError}
                       onInstallChromium={askInstallChromium}
                       onReloadChromium={() => void loadChromium()}
+                      braveStatus={braveStatus}
+                      braveLoading={braveLoading}
+                      braveError={braveError}
+                      onInstallBrave={askInstallBrave}
+                      onReloadBrave={() => void loadBrave()}
                     />
                   ) : view === "monitor" ? (
                     <MonitorView
@@ -1135,6 +1209,7 @@ export default function App() {
             animations={!reduceMotion}
             edgeStatus={edgeStatus}
             chromiumStatus={chromiumStatus}
+            braveStatus={braveStatus}
             onNavigate={setView}
             onToggleChange={toggleChange}
             onRescan={() => void runScan(maximo)}
@@ -1144,6 +1219,7 @@ export default function App() {
             onOpenBackupsFolder={() => void openBackupsFolder()}
             onRemoveEdge={() => askRemoveEdge(false)}
             onInstallChromium={askInstallChromium}
+            onInstallBrave={() => askInstallBrave(!(braveStatus?.debloated ?? false))}
             onHelp={() => setWelcome(true)}
           />
           <ConfirmDialog request={dialog} onCancel={() => setDialog(null)} />

@@ -3,6 +3,7 @@ import type {
   ApplyProgress,
   ApplyReport,
   BackupInfo,
+  BraveStatus,
   Change,
   ChromiumStatus,
   CleanupItem,
@@ -94,6 +95,13 @@ let chromiumState: ChromiumStatus = {
   installed: false,
   version: null,
   path: null,
+};
+
+let braveState: BraveStatus = {
+  installed: false,
+  version: null,
+  path: null,
+  debloated: false,
 };
 
 let cleanupItems: CleanupItem[] = [
@@ -288,6 +296,29 @@ export const demo = {
     return [
       "winget: Ungoogled Chromium instalado correctamente.",
       "Ungoogled Chromium listo (131.0.6778.108).",
+    ];
+  },
+  braveStatus: async () => ({ ...braveState }),
+  installBrave: async (debloat = true) => {
+    await pause(900);
+    braveState = {
+      installed: true,
+      version: "132.1.74.50",
+      path: "C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\brave.exe",
+      debloated: braveState.debloated || debloat,
+    };
+    return [
+      "winget: Brave instalado correctamente.",
+      ...(debloat
+        ? [
+            `Respaldo de políticas de Brave guardado: ${BACKUPS[0].name}`,
+            "Política aplicada: BraveRewardsDisabled = 1.",
+            "Política aplicada: BraveWalletDisabled = 1.",
+            "Política aplicada: BraveVPNDisabled = 1.",
+            "Política aplicada: BraveAIChatEnabled = 0.",
+          ]
+        : []),
+      "Brave listo (132.1.74.50).",
     ];
   },
   systemMetrics: async () => nextSystemMetrics(),

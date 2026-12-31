@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Search,
   SearchX,
+  Shield,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -22,7 +23,7 @@ import {
   Zap,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import type { Change, ChromiumStatus, EdgeStatus } from "../api";
+import type { BraveStatus, Change, ChromiumStatus, EdgeStatus } from "../api";
 import { normalize } from "../lib/format";
 import type { ThemePref } from "../lib/theme";
 import { SECTION_META, type View } from "../views";
@@ -50,6 +51,7 @@ interface CommandPaletteProps {
   animations: boolean;
   edgeStatus: EdgeStatus | null;
   chromiumStatus: ChromiumStatus | null;
+  braveStatus: BraveStatus | null;
   onNavigate: (view: View) => void;
   onToggleChange: (id: string, checked: boolean) => void;
   onRescan: () => void;
@@ -59,6 +61,7 @@ interface CommandPaletteProps {
   onOpenBackupsFolder: () => void;
   onRemoveEdge: () => void;
   onInstallChromium: () => void;
+  onInstallBrave: () => void;
   onHelp: () => void;
 }
 
@@ -73,6 +76,7 @@ export function CommandPalette({
   animations,
   edgeStatus,
   chromiumStatus,
+  braveStatus,
   onNavigate,
   onToggleChange,
   onRescan,
@@ -82,6 +86,7 @@ export function CommandPalette({
   onOpenBackupsFolder,
   onRemoveEdge,
   onInstallChromium,
+  onInstallBrave,
   onHelp,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
@@ -192,6 +197,15 @@ export function CommandPalette({
         run: onInstallChromium,
       },
       {
+        id: "act:brave",
+        group: "Acciones",
+        title: braveStatus?.installed ? "Actualizar Brave" : "Instalar Brave",
+        subtitle: "Navegador con bloqueador de anuncios y opción de debloat",
+        keywords: "brave navegador browser descargar instalar actualizar debloat",
+        icon: <Shield className="size-4" />,
+        run: onInstallBrave,
+      },
+      {
         id: "act:backups-folder",
         group: "Acciones",
         title: "Abrir carpeta de respaldos",
@@ -266,10 +280,12 @@ export function CommandPalette({
     animations,
     edgeStatus,
     chromiumStatus,
+    braveStatus,
     onNavigate,
     onRescan,
     onToggleMaximo,
     onInstallChromium,
+    onInstallBrave,
     onRemoveEdge,
     onOpenBackupsFolder,
     onHelp,

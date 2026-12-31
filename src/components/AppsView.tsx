@@ -18,6 +18,7 @@ import type { AppPackage, BraveStatus, ChromiumStatus, EdgeStatus, ItemResult } 
 import { normalize } from "../lib/format";
 import { EASE, useReducedMotion } from "../lib/motion";
 import { ListSkeleton } from "./Skeletons";
+import { SelectionPresetBar } from "./SelectionPresetBar";
 import { EmptyState, ErrorBanner } from "./States";
 import { Badge, Button, Checkbox } from "./ui";
 
@@ -84,9 +85,21 @@ export function AppsView({
 
   const suggestedIds = visible.filter((app) => app.suggested).map((app) => app.fullName);
   const visibleIds = visible.map((app) => app.fullName);
-  const hasVisibleSelection = visibleIds.some((id) => selected.has(id));
-  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selected.has(id));
+  const selectedVisibleCount = visibleIds.filter((id) => selected.has(id)).length;
+  const isNoneActive = selectedVisibleCount === 0;
+  const isAllActive = visibleIds.length > 0 && selectedVisibleCount === visibleIds.length;
+  const isSuggestedActive =
+    suggestedIds.length > 0 &&
+    selectedVisibleCount === suggestedIds.length &&
+    suggestedIds.every((id) => selected.has(id));
   const filtering = query.trim() !== "";
+
+  function selectOnlySuggested() {
+    const keep = new Set(suggestedIds);
+    const toUncheck = visibleIds.filter((id) => !keep.has(id));
+    if (toUncheck.length > 0) onBulk(toUncheck, false);
+    if (suggestedIds.length > 0) onBulk(suggestedIds, true);
+  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -107,29 +120,20 @@ export function AppsView({
           />
         </div>
 
-        <div className="ml-auto flex items-center gap-3">
-          <Button
-            variant="quiet"
-            disabled={locked || suggestedIds.length === 0}
-            onClick={() => onBulk(suggestedIds, true)}
-          >
-            Solo sugeridas
-          </Button>
-          <Button
-            variant="quiet"
-            disabled={locked || allVisibleSelected}
-            onClick={() => onBulk(visibleIds, true)}
-          >
-            Todo
-          </Button>
-          <Button
-            variant="quiet"
-            disabled={locked || !hasVisibleSelection}
-            onClick={() => onBulk(visibleIds, false)}
-          >
-            Nada
-          </Button>
-        </div>
+        <SelectionPresetBar
+          layoutKey="apps"
+          suggestedLabel="Solo sugeridas"
+          suggestedCount={suggestedIds.length}
+          allCount={visibleIds.length}
+          selectedCount={selectedVisibleCount}
+          isSuggestedActive={isSuggestedActive}
+          isAllActive={isAllActive}
+          isNoneActive={isNoneActive}
+          disabled={locked}
+          onSelectSuggested={selectOnlySuggested}
+          onSelectAll={() => onBulk(visibleIds, true)}
+          onSelectNone={() => onBulk(visibleIds, false)}
+        />
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">

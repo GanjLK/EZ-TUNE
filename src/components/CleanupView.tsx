@@ -12,6 +12,7 @@ import type { CleanupItem, CleanupResult } from "../api";
 import { formatBytes, normalize, plural } from "../lib/format";
 import { EASE, useReducedMotion } from "../lib/motion";
 import { ListSkeleton } from "./Skeletons";
+import { SelectionPresetBar } from "./SelectionPresetBar";
 import { EmptyState, ErrorBanner } from "./States";
 import { Badge, Button, Checkbox } from "./ui";
 
@@ -52,10 +53,21 @@ export function CleanupView({
     .map((item) => item.id);
   const nonEmptyIds = visible.filter((item) => item.sizeBytes > 0).map((item) => item.id);
   const visibleIds = visible.map((item) => item.id);
-  const hasVisibleSelection = visibleIds.some((id) => selected.has(id));
-  const allNonEmptySelected =
-    nonEmptyIds.length > 0 && nonEmptyIds.every((id) => selected.has(id));
+  const selectedVisibleCount = nonEmptyIds.filter((id) => selected.has(id)).length;
+  const isNoneActive = selectedVisibleCount === 0;
+  const isAllActive = nonEmptyIds.length > 0 && selectedVisibleCount === nonEmptyIds.length;
+  const isSuggestedActive =
+    suggestedIds.length > 0 &&
+    selectedVisibleCount === suggestedIds.length &&
+    suggestedIds.every((id) => selected.has(id));
   const filtering = query.trim() !== "";
+
+  function selectOnlySuggested() {
+    const keep = new Set(suggestedIds);
+    const toUncheck = visibleIds.filter((id) => !keep.has(id));
+    if (toUncheck.length > 0) onBulk(toUncheck, false);
+    if (suggestedIds.length > 0) onBulk(suggestedIds, true);
+  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -76,29 +88,20 @@ export function CleanupView({
           />
         </div>
 
-        <div className="ml-auto flex items-center gap-3">
-          <Button
-            variant="quiet"
-            disabled={locked || suggestedIds.length === 0}
-            onClick={() => onBulk(suggestedIds, true)}
-          >
-            Solo sugeridos
-          </Button>
-          <Button
-            variant="quiet"
-            disabled={locked || nonEmptyIds.length === 0 || allNonEmptySelected}
-            onClick={() => onBulk(nonEmptyIds, true)}
-          >
-            Todo
-          </Button>
-          <Button
-            variant="quiet"
-            disabled={locked || !hasVisibleSelection}
-            onClick={() => onBulk(visibleIds, false)}
-          >
-            Nada
-          </Button>
-        </div>
+        <SelectionPresetBar
+          layoutKey="cleanup"
+          suggestedLabel="Solo sugeridos"
+          suggestedCount={suggestedIds.length}
+          allCount={nonEmptyIds.length}
+          selectedCount={selectedVisibleCount}
+          isSuggestedActive={isSuggestedActive}
+          isAllActive={isAllActive}
+          isNoneActive={isNoneActive}
+          disabled={locked}
+          onSelectSuggested={selectOnlySuggested}
+          onSelectAll={() => onBulk(nonEmptyIds, true)}
+          onSelectNone={() => onBulk(visibleIds, false)}
+        />
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-1.5 border-b border-line px-6 py-2 text-[11px] leading-snug text-muted">

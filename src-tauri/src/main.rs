@@ -4,6 +4,7 @@ mod appx;
 mod backup;
 mod catalog;
 mod chromium;
+mod cleanup;
 mod commands;
 mod edge;
 mod monitor;
@@ -31,6 +32,8 @@ fn main() {
             commands::chromium_status,
             commands::install_chromium,
             commands::system_metrics,
+            commands::scan_cleanup,
+            commands::run_cleanup,
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar la ventana");

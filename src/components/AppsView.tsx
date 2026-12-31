@@ -32,7 +32,7 @@ interface AppsViewProps {
   edgeStatus: EdgeStatus | null;
   edgeLoading: boolean;
   edgeError: string | null;
-  onRemoveEdge: () => void;
+  onRemoveEdge: (removeProfile: boolean) => void;
   onReloadEdge: () => void;
   chromiumStatus: ChromiumStatus | null;
   chromiumLoading: boolean;
@@ -212,10 +212,11 @@ function EdgeCard({
   loading: boolean;
   error: string | null;
   locked: boolean;
-  onAction: () => void;
+  onAction: (removeProfile: boolean) => void;
   onRetry: () => void;
 }) {
   const reduce = useReducedMotion();
+  const [removeProfile, setRemoveProfile] = useState(false);
 
   if (loading && status === null) {
     return (
@@ -290,6 +291,23 @@ function EdgeCard({
                 ? "Desinstala el navegador completo, limpia sus servicios y bloquea que Windows Update lo vuelva a instalar. Conserva WebView2 intacto."
                 : "El navegador no aparece instalado, pero aún falta bloquear su reinstalación automática por Windows Update. Conserva WebView2 intacto."}
           </p>
+          {!done && (
+            <div className="mt-2.5 flex items-center gap-2">
+              <Checkbox
+                id="edge-remove-profile"
+                checked={removeProfile}
+                disabled={locked || loading}
+                onCheckedChange={setRemoveProfile}
+                label="Borrar también el perfil y caché de usuario de Edge"
+              />
+              <label
+                htmlFor={locked || loading ? undefined : "edge-remove-profile"}
+                className="cursor-pointer text-[11.5px] leading-snug text-muted"
+              >
+                Borrar también el perfil y caché de Edge (<span className="font-mono text-[10.5px]">%LOCALAPPDATA%\Microsoft\Edge</span>)
+              </label>
+            </div>
+          )}
         </div>
       </div>
 
@@ -298,7 +316,7 @@ function EdgeCard({
           variant={status.installed ? "danger" : "outline"}
           size="sm"
           disabled={locked || loading}
-          onClick={onAction}
+          onClick={() => onAction(removeProfile)}
           className="shrink-0"
         >
           {status.installed ? (

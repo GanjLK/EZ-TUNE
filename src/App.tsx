@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { FolderOpen, Pause, Play, RefreshCw } from "lucide-react";
-import { api, demoMode, type AppPackage, type BackupInfo, type Change, type ChromiumStatus, type DeviceInfo, type EdgeStatus, type ItemResult, type SystemMetrics } from "./api";
+import { api, demoMode, type AppPackage, type BackupInfo, type Change, type ChromiumStatus, type CleanupItem, type CleanupResult, type DeviceInfo, type EdgeStatus, type ItemResult, type SystemMetrics } from "./api";
 import { backupDate, errorText, formatBytes, plural } from "./lib/format";
 import { applyMotion, EASE, MotionPrefContext, readMotion, rememberMotion, type MotionPref } from "./lib/motion";
 import { rememberWelcome, welcomeSeen } from "./lib/onboarding";
@@ -14,6 +14,7 @@ import { ActionBar } from "./components/ActionBar";
 import { AppsView } from "./components/AppsView";
 import { BackupsView } from "./components/BackupsView";
 import { ChangesView } from "./components/ChangesView";
+import { CleanupView } from "./components/CleanupView";
 import { CommandPalette } from "./components/CommandPalette";
 import { ConfirmDialog, type ConfirmRequest } from "./components/ConfirmDialog";
 import { MonitorView, type TelemetryPoint } from "./components/MonitorView";
@@ -25,14 +26,20 @@ import { Toasts, type Toast } from "./components/Toasts";
 import { WelcomeDialog } from "./components/WelcomeDialog";
 import { Button } from "./components/ui";
 
-type Operation = "scan" | "apply" | "restore" | "remove" | "edge" | "chromium";
+type Operation = "scan" | "apply" | "restore" | "remove" | "edge" | "chromium" | "cleanup";
 
 // Parámetros solo para capturas del README; en la app de Tauri nunca llegan.
 const CAPTURE = new URLSearchParams(window.location.search);
 
 function initialView(): View {
   const vista = CAPTURE.get("vista");
-  return vista === "apps" ? "apps" : vista === "respaldos" ? "backups" : "services";
+  return vista === "apps"
+    ? "apps"
+    : vista === "respaldos"
+      ? "backups"
+      : vista === "limpieza"
+        ? "cleanup"
+        : "services";
 }
 
 export default function App() {
@@ -64,6 +71,12 @@ export default function App() {
   const [backupsError, setBackupsError] = useState<string | null>(null);
   const [backupsLoading, setBackupsLoading] = useState(false);
 
+  const [cleanupItems, setCleanupItems] = useState<CleanupItem[] | null>(null);
+  const [cleanupError, setCleanupError] = useState<string | null>(null);
+  const [cleanupLoading, setCleanupLoading] = useState(false);
+  const [selectedCleanup, setSelectedCleanup] = useState<Set<string>>(() => new Set());
+  const [cleanupResults, setCleanupResults] = useState<Record<string, CleanupResult>>({});
+
   const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
   const [metricsHistory, setMetricsHistory] = useState<TelemetryPoint[]>([]);
   const [metricsLoading, setMetricsLoading] = useState(false);
@@ -90,7 +103,14 @@ export default function App() {
 
   const locked = operation !== null;
   const scanning = operation === "scan";
-  const busy = locked || appsLoading || edgeLoading || chromiumLoading || backupsLoading || metricsLoading;
+  const busy =
+    locked ||
+    appsLoading ||
+    edgeLoading ||
+    chromiumLoading ||
+    backupsLoading ||
+    cleanupLoading ||
+    metricsLoading;
 
   useEffect(() => {
     applyTheme(theme);
@@ -272,6 +292,36 @@ export default function App() {
     }
   }, [view, backups, backupsLoading, backupsError, locked, loadBackups]);
 
+  const loadCleanup = useCallback(
+    async (preselect: boolean) => {
+      setCleanupLoading(true);
+      setCleanupError(null);
+      try {
+        const list = await api.scanCleanup();
+        setCleanupItems(list);
+        setCleanupResults({});
+        setSelectedCleanup(
+          preselect
+            ? new Set(list.filter((item) => item.suggested && item.sizeBytes > 0).map((item) => item.id))
+            : new Set(),
+        );
+      } catch (error) {
+        const message = errorText(error);
+        setCleanupError(message);
+        toast(`No se pudo escanear el espacio recuperable: ${message}`);
+      } finally {
+        setCleanupLoading(false);
+      }
+    },
+    [toast],
+  );
+
+  useEffect(() => {
+    if (view === "cleanup" && cleanupItems === null && !cleanupLoading && !cleanupError && !locked) {
+      void loadCleanup(true);
+    }
+  }, [view, cleanupItems, cleanupLoading, cleanupError, locked, loadCleanup]);
+
   const loadMetrics = useCallback(async () => {
     setMetricsLoading(true);
     setMetricsError(null);
@@ -301,7 +351,7 @@ export default function App() {
   }, [changes]);
 
   const groupChanges = useMemo(() => {
-    if (view === "apps" || view === "backups" || view === "monitor") return [];
+    if (view === "apps" || view === "backups" || view === "monitor" || view === "cleanup") return [];
     return (changes ?? []).filter((change) => change.group === view);
   }, [changes, view]);
 
@@ -314,11 +364,20 @@ export default function App() {
     (id) => changeById.get(id)?.risk === "aggressive",
   ).length;
 
+  const selectedCleanupBytes = useMemo(() => {
+    let sum = 0;
+    for (const item of cleanupItems ?? []) {
+      if (selectedCleanup.has(item.id)) sum += item.sizeBytes;
+    }
+    return sum;
+  }, [cleanupItems, selectedCleanup]);
+
   const counts = useMemo(() => {
     const next: Record<View, number> = {
       services: 0,
       tasks: 0,
       privacy: 0,
+      cleanup: selectedCleanup.size,
       apps: selectedApps.size,
       monitor: 0,
       backups: 0,
@@ -327,9 +386,22 @@ export default function App() {
       if (change.pending && selected.has(change.id)) next[change.group] += 1;
     }
     return next;
-  }, [changes, selected, selectedApps]);
+  }, [changes, selected, selectedApps, selectedCleanup]);
 
   const stats = useMemo<Stat[]>(() => {
+    if (view === "cleanup") {
+      const list = cleanupItems ?? [];
+      const totalBytes = list.reduce((sum, item) => sum + item.sizeBytes, 0);
+      return [
+        { label: "Recuperable", value: cleanupItems === null ? "…" : formatBytes(totalBytes) },
+        {
+          label: "Seleccionado",
+          value: cleanupItems === null ? "…" : formatBytes(selectedCleanupBytes),
+          accent: selectedCleanup.size > 0,
+        },
+        { label: "Elementos", value: selectedCleanup.size, accent: selectedCleanup.size > 0 },
+      ];
+    }
     if (view === "apps") {
       const list = apps ?? [];
       return [
@@ -371,7 +443,7 @@ export default function App() {
       { label: "Ya optimizados", value: changes === null ? "…" : groupChanges.length - pendingCount },
       { label: "Seleccionados", value: selectedCount, accent: selectedCount > 0 },
     ];
-  }, [view, apps, selectedApps, backups, metrics, groupChanges, selected, changes]);
+  }, [view, apps, selectedApps, cleanupItems, selectedCleanup, selectedCleanupBytes, backups, metrics, groupChanges, selected, changes]);
 
   async function setMaximoAndScan(value: boolean) {
     setMaximo(value);
@@ -441,6 +513,96 @@ export default function App() {
       for (const fullName of fullNames) delete next[fullName];
       return next;
     });
+  }
+
+  function toggleCleanup(id: string, checked: boolean) {
+    setSelectedCleanup((current) => {
+      const next = new Set(current);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+    setCleanupResults((current) => {
+      if (!(id in current)) return current;
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
+  }
+
+  function bulkCleanup(ids: string[], checked: boolean) {
+    setSelectedCleanup((current) => {
+      const next = new Set(current);
+      for (const id of ids) {
+        if (checked) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+    if (!checked) return;
+    setCleanupResults((current) => {
+      const next = { ...current };
+      for (const id of ids) delete next[id];
+      return next;
+    });
+  }
+
+  function askCleanup() {
+    const ids = [...selectedCleanup];
+    if (ids.length === 0) return;
+    const cautionItems = ids.filter(
+      (id) => cleanupItems?.find((item) => item.id === id)?.caution,
+    );
+    setDialog({
+      title: `Limpiar ${plural(ids.length, "elemento", "elementos")}`,
+      description: `Se liberarán hasta ${formatBytes(selectedCleanupBytes)} de espacio en disco.`,
+      points: [
+        "Los archivos en uso se omiten de forma segura sin cerrar tus programas.",
+        "Tus respaldos de EZ-Tune, WebView2 y cachés de shaders no se tocan.",
+      ],
+      detail:
+        cautionItems.length > 0
+          ? `Incluye ${plural(cautionItems.length, "elemento definitivo", "elementos definitivos")} (como Papelera, Windows.old o perfiles huérfanos). No se podrán recuperar después.`
+          : undefined,
+      confirmLabel: "Limpiar ahora",
+      danger: cautionItems.length > 0,
+      onConfirm: () => void runSelectedCleanup(ids),
+    });
+  }
+
+  async function runSelectedCleanup(ids: string[]) {
+    setDialog(null);
+    setProgress({ kind: "cleanup", title: "Limpiando archivos", stage: "running", log: [] });
+    setOperation("cleanup");
+    try {
+      const cleaned = await api.runCleanup(ids);
+      const byId: Record<string, CleanupResult> = {};
+      for (const item of cleaned) byId[item.id] = item;
+      const ok = cleaned.filter((item) => item.ok).length;
+      const totalFreed = cleaned.reduce((sum, item) => sum + item.freedBytes, 0);
+      const log = [
+        ...cleaned.map((item) => {
+          const title = cleanupItems?.find((entry) => entry.id === item.id)?.title ?? item.id;
+          return `${title}: ${formatBytes(item.freedBytes)} liberados (${item.message})`;
+        }),
+        `Total liberado: ${formatBytes(totalFreed)}.`,
+      ];
+      setCleanupResults((current) => ({ ...current, ...byId }));
+      setSelectedCleanup(new Set());
+      setProgress({
+        kind: "cleanup",
+        title: "Limpiando archivos",
+        stage: "done",
+        log,
+        summary: { ok, fail: cleaned.length - ok, okLabel: "Limpiados", failLabel: "Con error" },
+      });
+    } catch (error) {
+      const message = errorText(error);
+      setProgress(null);
+      toast(`No se pudo completar la limpieza: ${message}`);
+    } finally {
+      setOperation(null);
+    }
   }
 
   function askApply() {
@@ -602,7 +764,7 @@ export default function App() {
     }
   }
 
-  function askRemoveEdge() {
+  function askRemoveEdge(removeProfile = false) {
     const installed = edgeStatus?.installed ?? true;
     setDialog({
       title: installed ? "Eliminar Microsoft Edge" : "Bloquear reinstalación de Edge",
@@ -612,22 +774,27 @@ export default function App() {
       points: [
         "WebView2 se mantiene intacto para que esta aplicación y el resto de Windows sigan funcionando.",
         "Se guarda un respaldo previo de los servicios y claves de actualización modificadas.",
+        ...(removeProfile
+          ? ["También se eliminará el perfil y caché de usuario en %LOCALAPPDATA%\\Microsoft\\Edge."]
+          : []),
       ],
-      detail:
-        "La desinstalación del navegador no se puede deshacer desde Respaldos. Asegúrate de tener otro navegador instalado antes de continuar.",
+      detail: removeProfile
+        ? "Se borrarán el navegador y tus datos locales de Edge (marcadores, historial y caché) de forma definitiva. Asegúrate de tener otro navegador listo."
+        : "La desinstalación del navegador no se puede deshacer desde Respaldos. Asegúrate de tener otro navegador instalado antes de continuar.",
       confirmLabel: installed ? "Eliminar Edge" : "Bloquear reinstalación",
-      danger: installed,
-      onConfirm: () => void runRemoveEdge(),
+      danger: installed || removeProfile,
+      onConfirm: () => void runRemoveEdge(removeProfile),
     });
   }
 
-  async function runRemoveEdge() {
+  async function runRemoveEdge(removeProfile: boolean) {
     setDialog(null);
     setProgress({ kind: "edge", title: "Eliminando Microsoft Edge", stage: "running", log: [] });
     setOperation("edge");
     try {
-      const log = await api.removeEdge();
+      const log = await api.removeEdge(removeProfile);
       setBackups(null);
+      setCleanupItems(null);
       setProgress({
         kind: "edge",
         title: "Eliminando Microsoft Edge",
@@ -693,8 +860,10 @@ export default function App() {
       void loadEdge();
     } else if (kind === "chromium") {
       void loadChromium();
+    } else if (kind === "cleanup") {
+      void loadCleanup(false);
     }
-  }, [progress, runScan, maximo, loadApps, loadEdge, loadChromium]);
+  }, [progress, runScan, maximo, loadApps, loadEdge, loadChromium, loadCleanup]);
 
   async function openBackupsFolder() {
     try {
@@ -718,7 +887,19 @@ export default function App() {
     </Button>
   );
 
-  if (view === "apps") {
+  if (view === "cleanup") {
+    headerAction = (
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => void loadCleanup(true)}
+        disabled={locked || cleanupLoading}
+      >
+        <RefreshCw className={`size-3.5 ${cleanupLoading ? "animate-spin" : ""}`} />
+        Volver a escanear
+      </Button>
+    );
+  } else if (view === "apps") {
     headerAction = (
       <Button
         variant="outline"
@@ -767,7 +948,21 @@ export default function App() {
   }
 
   const bar =
-    view === "apps"
+    view === "cleanup"
+      ? selectedCleanup.size > 0
+        ? {
+            title: `${plural(selectedCleanup.size, "elemento seleccionado", "elementos seleccionados")} · ${formatBytes(selectedCleanupBytes)}`,
+            hint: undefined,
+            primaryLabel: `Limpiar ${formatBytes(selectedCleanupBytes)}`,
+            secondaryLabel: "Volver a escanear",
+            danger: [...selectedCleanup].some(
+              (id) => cleanupItems?.find((item) => item.id === id)?.caution,
+            ),
+            onPrimary: askCleanup,
+            onSecondary: () => void loadCleanup(true),
+          }
+        : null
+      : view === "apps"
       ? selectedApps.size > 0
         ? {
             title: plural(selectedApps.size, "app seleccionada", "apps seleccionadas"),
@@ -838,7 +1033,18 @@ export default function App() {
                   transition={{ duration: 0.16, ease: EASE }}
                   className="flex min-h-0 flex-1 flex-col"
                 >
-                  {view === "apps" ? (
+                  {view === "cleanup" ? (
+                    <CleanupView
+                      items={cleanupItems}
+                      selected={selectedCleanup}
+                      results={cleanupResults}
+                      error={cleanupError}
+                      locked={locked || cleanupLoading}
+                      onToggle={toggleCleanup}
+                      onBulk={bulkCleanup}
+                      onReload={() => void loadCleanup(true)}
+                    />
+                  ) : view === "apps" ? (
                     <AppsView
                       apps={apps}
                       selected={selectedApps}
@@ -936,7 +1142,7 @@ export default function App() {
             onTheme={changeTheme}
             onToggleAnimations={() => changeMotion(reduceMotion ? "full" : "reduced")}
             onOpenBackupsFolder={() => void openBackupsFolder()}
-            onRemoveEdge={askRemoveEdge}
+            onRemoveEdge={() => askRemoveEdge(false)}
             onInstallChromium={askInstallChromium}
             onHelp={() => setWelcome(true)}
           />

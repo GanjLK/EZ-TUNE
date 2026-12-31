@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::catalog::{self, Risk, DISABLED, MANUAL};
+use crate::catalog::{self, Condition, Risk, DISABLED, MANUAL};
 use crate::system::{self, Hive, Setting};
 
 /// Estado actual del equipo para todo lo que cubre el catálogo.
@@ -9,8 +9,11 @@ pub struct Snapshot {
     pub services: HashMap<String, u32>,
     pub tasks: HashMap<String, bool>,
     pub policies: Vec<Option<Option<u32>>>,
+    pub str_policies: Vec<Option<Option<String>>>,
     pub svchost: Option<u32>,
     pub ram_kb: u32,
+    pub win_build: u32,
+    pub brave_installed: bool,
     pub laptop: bool,
     pub has_hdd: bool,
 }
@@ -28,11 +31,27 @@ impl Snapshot {
                 .iter()
                 .map(|p| system::read_policy(p.hive, p.path, p.name))
                 .collect(),
+            str_policies: catalog::STR_POLICIES
+                .iter()
+                .map(|p| system::read_policy_str(p.hive, p.path, p.name))
+                .collect(),
             svchost: system::read_reg(Hive::Hklm, catalog::SVCHOST_KEY, catalog::SVCHOST_VALUE),
             ram_kb: system::installed_ram_kb(),
+            win_build: system::windows_build(),
+            brave_installed: system::brave_installed(),
             laptop,
             has_hdd,
         })
+    }
+}
+
+fn matches_condition(cond: Condition, snap: &Snapshot) -> bool {
+    match cond {
+        Condition::Always => true,
+        Condition::Win11 => snap.win_build >= 22_000,
+        Condition::Win11_22H2 => snap.win_build >= 22_621,
+        Condition::Win11_24H2 => snap.win_build >= 26_100,
+        Condition::BraveInstalled => snap.brave_installed,
     }
 }
 
@@ -117,6 +136,9 @@ pub fn build(snap: &Snapshot, maximo: bool) -> Vec<Change> {
         value,
     };
     for (p, &current) in catalog::POLICIES.iter().zip(&snap.policies) {
+        if !matches_condition(p.condition, snap) {
+            continue;
+        }
         let Some(current) = current else { continue };
         let label = format!(r"{}\{}\{}", p.hive.label(), p.path, p.name);
         push(
@@ -124,18 +146,53 @@ pub fn build(snap: &Snapshot, maximo: bool) -> Vec<Change> {
             label,
             p.title,
             p.description.into(),
-            Risk::Safe,
+            p.risk,
             reg(p.hive, p.path, p.name, current),
             reg(p.hive, p.path, p.name, Some(p.value)),
         );
     }
+
+    let reg_str = |hive, path: &str, name: &str, value: Option<String>| Setting::RegStr {
+        hive,
+        path: path.into(),
+        name: name.into(),
+        value,
+    };
+    for (p, current) in catalog::STR_POLICIES.iter().zip(&snap.str_policies) {
+        if !matches_condition(p.condition, snap) {
+            continue;
+        }
+        let Some(current) = current.clone() else { continue };
+        let label = if p.name.is_empty() {
+            format!(r"{}\{}", p.hive.label(), p.path)
+        } else {
+            format!(r"{}\{}\{}", p.hive.label(), p.path, p.name)
+        };
+        push(
+            Group::Privacy,
+            label,
+            p.title,
+            p.description.into(),
+            p.risk,
+            reg_str(p.hive, p.path, p.name, current),
+            reg_str(p.hive, p.path, p.name, Some(p.value.into())),
+        );
+    }
+
     let (key, value) = (catalog::SVCHOST_KEY, catalog::SVCHOST_VALUE);
+    let high_ram = snap.ram_kb > catalog::SVCHOST_MAX_RAM_KB;
+    let svchost_risk = if high_ram { Risk::Aggressive } else { Risk::Safe };
+    let svchost_desc = if high_ram {
+        format!("{} {}", catalog::SVCHOST_DESCRIPTION, catalog::SVCHOST_HIGH_RAM_NOTE)
+    } else {
+        catalog::SVCHOST_DESCRIPTION.into()
+    };
     push(
         Group::Privacy,
         value.into(),
         catalog::SVCHOST_TITLE,
-        catalog::SVCHOST_DESCRIPTION.into(),
-        Risk::Safe,
+        svchost_desc,
+        svchost_risk,
         reg(Hive::Hklm, key, value, snap.svchost),
         reg(Hive::Hklm, key, value, Some(snap.ram_kb)),
     );
@@ -150,7 +207,10 @@ mod tests {
         Snapshot {
             services: services.iter().map(|(n, s)| (n.to_string(), *s)).collect(),
             policies: vec![Some(None); catalog::POLICIES.len()],
+            str_policies: vec![Some(None); catalog::STR_POLICIES.len()],
             ram_kb: 16 * 1024 * 1024,
+            win_build: 26_100,
+            brave_installed: true,
             has_hdd,
             ..Default::default()
         }
@@ -263,5 +323,41 @@ mod tests {
         assert!(title(2, true).starts_with("Desactivar"));
         // Ya deshabilitado y objetivo manual: manda el estado real, no el del catálogo.
         assert!(title(DISABLED, false).starts_with("Desactivar"));
+    }
+
+    #[test]
+    fn svchost_is_safe_only_at_or_below_12gb_ram() {
+        let low = Snapshot { ram_kb: 8 * 1024 * 1024, ..snap(&[], false) };
+        let high = Snapshot { ram_kb: 32 * 1024 * 1024, ..snap(&[], false) };
+        let low_item = build(&low, false)
+            .into_iter()
+            .find(|c| c.label == catalog::SVCHOST_VALUE)
+            .unwrap();
+        let high_item = build(&high, false)
+            .into_iter()
+            .find(|c| c.label == catalog::SVCHOST_VALUE)
+            .unwrap();
+        assert_eq!(low_item.risk, Risk::Safe);
+        assert!(low_item.selected);
+        assert_eq!(high_item.risk, Risk::Aggressive);
+        assert!(!high_item.selected);
+        assert!(high_item.description.contains(catalog::SVCHOST_HIGH_RAM_NOTE));
+    }
+
+    #[test]
+    fn win11_and_brave_conditions_filter_policies() {
+        let win10 = Snapshot { win_build: 19_045, brave_installed: false, ..snap(&[], false) };
+        let plan_win10 = build(&win10, false);
+        assert!(!plan_win10.iter().any(|c| c.label.contains("AllowRecallEnablement")));
+        assert!(!plan_win10.iter().any(|c| c.label.contains("DisableCocreator")));
+        assert!(!plan_win10.iter().any(|c| c.label.contains("BraveRewardsDisabled")));
+        assert!(!plan_win10.iter().any(|c| c.label.contains("86ca1aa0-34aa-4e8b-a509-50c905bae2a2")));
+
+        let win11_24h2 = Snapshot { win_build: 26_100, brave_installed: true, ..snap(&[], false) };
+        let plan_24h2 = build(&win11_24h2, false);
+        assert!(plan_24h2.iter().any(|c| c.label.contains("AllowRecallEnablement")));
+        assert!(plan_24h2.iter().any(|c| c.label.contains("DisableClickToDo")));
+        assert!(plan_24h2.iter().any(|c| c.label.contains("BraveRewardsDisabled")));
+        assert!(plan_24h2.iter().any(|c| c.label.contains("86ca1aa0-34aa-4e8b-a509-50c905bae2a2")));
     }
 }

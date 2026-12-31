@@ -7,6 +7,7 @@ use crate::appx;
 use crate::backup;
 use crate::catalog::Risk;
 use crate::chromium;
+use crate::cleanup;
 use crate::edge;
 use crate::monitor;
 use crate::plan::{self, Group, Snapshot};
@@ -126,6 +127,29 @@ pub struct SystemMetrics {
     total_services: usize,
     disks: Vec<DiskMetric>,
     services: Vec<RunningService>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanupItem {
+    id: String,
+    title: String,
+    description: String,
+    path: String,
+    size_bytes: u64,
+    file_count: u64,
+    suggested: bool,
+    caution: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanupResult {
+    id: String,
+    ok: bool,
+    freed_bytes: u64,
+    remaining_bytes: u64,
+    message: String,
 }
 
 impl Change {
@@ -330,8 +354,46 @@ pub async fn edge_status() -> Result<EdgeStatus, String> {
 }
 
 #[tauri::command]
-pub async fn remove_edge() -> Result<Vec<String>, String> {
-    blocking(edge::remove).await
+pub async fn remove_edge(remove_profile: Option<bool>) -> Result<Vec<String>, String> {
+    let remove_profile = remove_profile.unwrap_or(false);
+    blocking(move || edge::remove(remove_profile)).await
+}
+
+#[tauri::command]
+pub async fn scan_cleanup() -> Result<Vec<CleanupItem>, String> {
+    blocking(|| {
+        Ok(cleanup::scan()
+            .into_iter()
+            .map(|item| CleanupItem {
+                id: item.id,
+                title: item.title,
+                description: item.description,
+                path: item.path,
+                size_bytes: item.size_bytes,
+                file_count: item.file_count,
+                suggested: item.suggested,
+                caution: item.caution,
+            })
+            .collect())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn run_cleanup(ids: Vec<String>) -> Result<Vec<CleanupResult>, String> {
+    blocking(move || {
+        Ok(cleanup::clean(&ids)
+            .into_iter()
+            .map(|res| CleanupResult {
+                id: res.id,
+                ok: res.ok,
+                freed_bytes: res.freed_bytes,
+                remaining_bytes: res.remaining_bytes,
+                message: res.message,
+            })
+            .collect())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -465,5 +527,32 @@ mod tests {
         assert!(json.contains(r#""ramUsedBytes":800"#));
         assert!(json.contains(r#""runningServices":1"#));
         assert!(json.contains(r#""displayName":"Telemetría""#));
+    }
+
+    #[test]
+    fn cleanup_usa_camel_case() {
+        let item = CleanupItem {
+            id: "user_temp".into(),
+            title: "Temporales".into(),
+            description: "Desc".into(),
+            path: r"C:\Temp".into(),
+            size_bytes: 1024,
+            file_count: 3,
+            suggested: true,
+            caution: false,
+        };
+        let res = CleanupResult {
+            id: "user_temp".into(),
+            ok: true,
+            freed_bytes: 1024,
+            remaining_bytes: 0,
+            message: "OK".into(),
+        };
+        let item_json = serde_json::to_string(&item).unwrap();
+        let res_json = serde_json::to_string(&res).unwrap();
+        assert!(item_json.contains(r#""sizeBytes":1024"#));
+        assert!(item_json.contains(r#""fileCount":3"#));
+        assert!(res_json.contains(r#""freedBytes":1024"#));
+        assert!(res_json.contains(r#""remainingBytes":0"#));
     }
 }

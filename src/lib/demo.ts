@@ -5,6 +5,8 @@ import type {
   BackupInfo,
   Change,
   ChromiumStatus,
+  CleanupItem,
+  CleanupResult,
   DeviceInfo,
   EdgeStatus,
   ItemResult,
@@ -93,6 +95,49 @@ let chromiumState: ChromiumStatus = {
   version: null,
   path: null,
 };
+
+let cleanupItems: CleanupItem[] = [
+  {
+    id: "user_temp",
+    title: "Archivos temporales del usuario",
+    description: "Temporales de instaladores y aplicaciones de tu cuenta. Los archivos en uso se omiten solos.",
+    path: "C:\\Users\\Giovanny\\AppData\\Local\\Temp",
+    sizeBytes: 642 * 1024 * 1024,
+    fileCount: 418,
+    suggested: true,
+    caution: false,
+  },
+  {
+    id: "wu_download",
+    title: "Descargas de Windows Update",
+    description: "Paquetes de actualizaciones ya descargados. Respeta el estado actual de Windows Update.",
+    path: "C:\\Windows\\SoftwareDistribution\\Download",
+    sizeBytes: 512 * 1024 * 1024,
+    fileCount: 94,
+    suggested: true,
+    caution: false,
+  },
+  {
+    id: "cbs_dism_logs",
+    title: "Registros de mantenimiento (CBS y DISM)",
+    description: "Archivos de registro generados por actualizaciones y comprobaciones de Windows.",
+    path: "C:\\Windows\\Logs\\CBS · C:\\Windows\\Logs\\DISM",
+    sizeBytes: 145 * 1024 * 1024,
+    fileCount: 18,
+    suggested: true,
+    caution: false,
+  },
+  {
+    id: "recycle_bin",
+    title: "Papelera de reciclaje",
+    description: "Vacía los archivos eliminados de la Papelera. No se pueden recuperar después.",
+    path: "C:\\$Recycle.Bin",
+    sizeBytes: 210 * 1024 * 1024,
+    fileCount: 6,
+    suggested: false,
+    caution: true,
+  },
+];
 
 let demoTick = 0;
 
@@ -209,7 +254,7 @@ export const demo = {
     fullNames.map((fullName) => ({ id: fullName, ok: true, message: "Quitada" })),
   deviceInfo: async () => DEVICE,
   edgeStatus: async () => ({ ...edgeState }),
-  removeEdge: async () => {
+  removeEdge: async (removeProfile = false) => {
     await pause(900);
     const wasInstalled = edgeState.installed;
     const prevVersion = edgeState.version ?? "131.0.2903.86";
@@ -226,6 +271,9 @@ export const demo = {
         : []),
       "Bloqueo aplicado: DoNotUpdateToEdgeWithChromium = 1.",
       "Bloqueo aplicado: Install{56EB18F8-B008-4CBD-B6D2-8C97FE7E9062} = 0.",
+      ...(removeProfile
+        ? ["Perfil y caché de Edge eliminados (C:\\Users\\Giovanny\\AppData\\Local\\Microsoft\\Edge)."]
+        : []),
       "Microsoft Edge eliminado y reinstalación bloqueada. WebView2 sigue intacto.",
     ];
   },
@@ -243,5 +291,23 @@ export const demo = {
     ];
   },
   systemMetrics: async () => nextSystemMetrics(),
+  scanCleanup: async () => cleanupItems.map((item) => ({ ...item })),
+  runCleanup: async (ids: string[]): Promise<CleanupResult[]> => {
+    await pause(700);
+    const out: CleanupResult[] = [];
+    cleanupItems = cleanupItems.map((item) => {
+      if (!ids.includes(item.id)) return item;
+      const freed = item.sizeBytes;
+      out.push({
+        id: item.id,
+        ok: true,
+        freedBytes: freed,
+        remainingBytes: 0,
+        message: freed > 0 ? "Limpiado por completo." : "Ya estaba vacío.",
+      });
+      return { ...item, sizeBytes: 0, fileCount: 0, suggested: false };
+    });
+    return out;
+  },
   onProgress,
 };

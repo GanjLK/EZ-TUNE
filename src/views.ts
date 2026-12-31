@@ -1,4 +1,4 @@
-export type View = "services" | "tasks" | "privacy" | "apps" | "monitor" | "backups";
+export type View = "services" | "tasks" | "privacy" | "cleanup" | "apps" | "monitor" | "backups";
 
 export const SECTION_META: Record<View, { title: string; description: string; nav: string }> = {
   services: {
@@ -14,10 +14,16 @@ export const SECTION_META: Record<View, { title: string; description: string; na
       "Una tarea programada es un trabajo que Windows lanza solo cada cierto tiempo. Muchas recopilan datos o se ejecutan de fondo; desactivar las que no usas libera recursos.",
   },
   privacy: {
-    title: "Privacidad",
+    title: "Privacidad y sistema",
     nav: "Privacidad",
     description:
-      "Estas son políticas del registro, la base donde Windows guarda su configuración. Limitan la telemetría, los anuncios y Copilot, y no tocan tus archivos ni tus programas.",
+      "Políticas del registro para limitar telemetría, IA de Windows 11, anuncios y bloatware, además de ajustes reversibles de rendimiento y gaming. Todo se guarda en tu respaldo.",
+  },
+  cleanup: {
+    title: "Limpieza",
+    nav: "Limpieza",
+    description:
+      "Escanea el espacio real de archivos temporales, descargas de Windows Update, registros y perfiles huérfanos para liberar disco sin tocar tus datos, WebView2 ni cachés de shaders.",
   },
   apps: {
     title: "Apps",

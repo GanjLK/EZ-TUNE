@@ -102,6 +102,25 @@ export interface SystemMetrics {
   services: RunningService[];
 }
 
+export interface CleanupItem {
+  id: string;
+  title: string;
+  description: string;
+  path: string;
+  sizeBytes: number;
+  fileCount: number;
+  suggested: boolean;
+  caution: boolean;
+}
+
+export interface CleanupResult {
+  id: string;
+  ok: boolean;
+  freedBytes: number;
+  remainingBytes: number;
+  message: string;
+}
+
 export const api = {
   scan: (maximo: boolean) =>
     demoMode ? demo.scan() : invoke<Change[]>("scan", { maximo }),
@@ -121,12 +140,16 @@ export const api = {
     demoMode ? demo.deviceInfo() : invoke<DeviceInfo>("device_info"),
   edgeStatus: () =>
     demoMode ? demo.edgeStatus() : invoke<EdgeStatus>("edge_status"),
-  removeEdge: () =>
-    demoMode ? demo.removeEdge() : invoke<string[]>("remove_edge"),
+  removeEdge: (removeProfile = false) =>
+    demoMode ? demo.removeEdge(removeProfile) : invoke<string[]>("remove_edge", { removeProfile }),
   chromiumStatus: () =>
     demoMode ? demo.chromiumStatus() : invoke<ChromiumStatus>("chromium_status"),
   installChromium: () =>
     demoMode ? demo.installChromium() : invoke<string[]>("install_chromium"),
   systemMetrics: () =>
     demoMode ? demo.systemMetrics() : invoke<SystemMetrics>("system_metrics"),
+  scanCleanup: () =>
+    demoMode ? demo.scanCleanup() : invoke<CleanupItem[]>("scan_cleanup"),
+  runCleanup: (ids: string[]) =>
+    demoMode ? demo.runCleanup(ids) : invoke<CleanupResult[]>("run_cleanup", { ids }),
 };

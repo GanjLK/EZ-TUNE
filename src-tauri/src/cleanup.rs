@@ -173,34 +173,34 @@ fn build_targets() -> Vec<Target> {
         only_if_exists: true,
     });
 
-    if !edge::status().installed {
-        if let Some(profile) = edge::user_profile_dir() {
-            targets.push(Target {
-                id: "edge_orphan",
-                title: "Perfil huérfano de Microsoft Edge",
-                description: "Edge ya no está instalado, pero quedaron sus datos y caché de usuario. WebView2 no se toca.",
-                paths: vec![profile],
-                mode: Mode::RemoveDir,
-                suggested: false,
-                caution: true,
-                only_if_exists: true,
-            });
-        }
+    if !edge::status().installed
+        && let Some(profile) = edge::user_profile_dir()
+    {
+        targets.push(Target {
+            id: "edge_orphan",
+            title: "Perfil huérfano de Microsoft Edge",
+            description: "Edge ya no está instalado, pero quedaron sus datos y caché de usuario. WebView2 no se toca.",
+            paths: vec![profile],
+            mode: Mode::RemoveDir,
+            suggested: false,
+            caution: true,
+            only_if_exists: true,
+        });
     }
 
-    if !chromium::status().installed {
-        if let Some(ref local_dir) = local {
-            targets.push(Target {
-                id: "chromium_orphan",
-                title: "Perfil huérfano de Ungoogled Chromium",
-                description: "Chromium no está instalado, pero quedaron su caché y perfil en AppData.",
-                paths: vec![local_dir.join("Chromium")],
-                mode: Mode::RemoveDir,
-                suggested: false,
-                caution: true,
-                only_if_exists: true,
-            });
-        }
+    if !chromium::status().installed
+        && let Some(ref local_dir) = local
+    {
+        targets.push(Target {
+            id: "chromium_orphan",
+            title: "Perfil huérfano de Ungoogled Chromium",
+            description: "Chromium no está instalado, pero quedaron su caché y perfil en AppData.",
+            paths: vec![local_dir.join("Chromium")],
+            mode: Mode::RemoveDir,
+            suggested: false,
+            caution: true,
+            only_if_exists: true,
+        });
     }
 
     targets
@@ -262,11 +262,11 @@ fn thumb_stats(dir: &Path) -> (u64, u64) {
         if !is_thumb_cache_file(&p) {
             continue;
         }
-        if let Ok(m) = fs::symlink_metadata(&p) {
-            if m.is_file() {
-                bytes = bytes.saturating_add(m.len());
-                files = files.saturating_add(1);
-            }
+        if let Ok(m) = fs::symlink_metadata(&p)
+            && m.is_file()
+        {
+            bytes = bytes.saturating_add(m.len());
+            files = files.saturating_add(1);
         }
     }
     (bytes, files)

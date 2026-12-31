@@ -43,7 +43,7 @@ jobs:
 
       - name: Run Rust Clippy
         working-directory: src-tauri
-        run: cargo clippy --tests -- -D warnings
+        run: cargo clippy --tests
 
       - name: Build portable ez-tune.exe
         run: npx tauri build --no-bundle

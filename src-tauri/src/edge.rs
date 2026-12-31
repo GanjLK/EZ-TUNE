@@ -208,20 +208,19 @@ pub fn remove(remove_profile: bool) -> Result<Vec<String>, String> {
         }
     }
 
-    if remove_profile {
-        if let Some(profile) = user_profile_dir() {
-            if profile.exists() {
-                match std::fs::remove_dir_all(&profile) {
-                    Ok(()) => log.push(format!(
-                        "Perfil y caché de Edge eliminados ({}).",
-                        profile.display()
-                    )),
-                    Err(e) => log.push(format!(
-                        "No se pudo borrar por completo el perfil de Edge ({}): {e}",
-                        profile.display()
-                    )),
-                }
-            }
+    if remove_profile
+        && let Some(profile) = user_profile_dir()
+        && profile.exists()
+    {
+        match std::fs::remove_dir_all(&profile) {
+            Ok(()) => log.push(format!(
+                "Perfil y caché de Edge eliminados ({}).",
+                profile.display()
+            )),
+            Err(e) => log.push(format!(
+                "No se pudo borrar por completo el perfil de Edge ({}): {e}",
+                profile.display()
+            )),
         }
     }
 

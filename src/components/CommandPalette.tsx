@@ -5,6 +5,7 @@ import {
   CalendarClock,
   CircleHelp,
   Compass,
+  Eraser,
   FolderOpen,
   Gauge,
   Monitor,
@@ -13,6 +14,7 @@ import {
   RefreshCw,
   Search,
   SearchX,
+  Shield,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -21,7 +23,7 @@ import {
   Zap,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import type { Change, ChromiumStatus, EdgeStatus } from "../api";
+import type { BraveStatus, Change, ChromiumStatus, EdgeStatus } from "../api";
 import { normalize } from "../lib/format";
 import type { ThemePref } from "../lib/theme";
 import { SECTION_META, type View } from "../views";
@@ -49,6 +51,7 @@ interface CommandPaletteProps {
   animations: boolean;
   edgeStatus: EdgeStatus | null;
   chromiumStatus: ChromiumStatus | null;
+  braveStatus: BraveStatus | null;
   onNavigate: (view: View) => void;
   onToggleChange: (id: string, checked: boolean) => void;
   onRescan: () => void;
@@ -58,6 +61,7 @@ interface CommandPaletteProps {
   onOpenBackupsFolder: () => void;
   onRemoveEdge: () => void;
   onInstallChromium: () => void;
+  onInstallBrave: () => void;
   onHelp: () => void;
 }
 
@@ -72,6 +76,7 @@ export function CommandPalette({
   animations,
   edgeStatus,
   chromiumStatus,
+  braveStatus,
   onNavigate,
   onToggleChange,
   onRescan,
@@ -81,6 +86,7 @@ export function CommandPalette({
   onOpenBackupsFolder,
   onRemoveEdge,
   onInstallChromium,
+  onInstallBrave,
   onHelp,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
@@ -116,11 +122,20 @@ export function CommandPalette({
       {
         id: "nav:privacy",
         group: "Secciones",
-        title: "Ir a Privacidad",
-        subtitle: "Políticas de registro y telemetría",
-        keywords: "privacidad privacy registro telemetria copilot",
+        title: "Ir a Privacidad y sistema",
+        subtitle: "Políticas de telemetría, IA, Brave, rendimiento y gaming",
+        keywords: "privacidad privacy registro telemetria copilot ia recall brave gaming",
         icon: <ShieldCheck className="size-4" />,
         run: () => onNavigate("privacy"),
+      },
+      {
+        id: "nav:cleanup",
+        group: "Secciones",
+        title: "Ir a Limpieza",
+        subtitle: "Temporales, Windows Update, registros, papelera y perfiles huérfanos",
+        keywords: "limpieza cleanup temp basura disco espacio papelera cache edge",
+        icon: <Eraser className="size-4" />,
+        run: () => onNavigate("cleanup"),
       },
       {
         id: "nav:apps",
@@ -180,6 +195,15 @@ export function CommandPalette({
         keywords: "ungoogled chromium navegador browser descargar instalar",
         icon: <Compass className="size-4" />,
         run: onInstallChromium,
+      },
+      {
+        id: "act:brave",
+        group: "Acciones",
+        title: braveStatus?.installed ? "Actualizar Brave" : "Instalar Brave",
+        subtitle: "Navegador con bloqueador de anuncios y opción de debloat",
+        keywords: "brave navegador browser descargar instalar actualizar debloat",
+        icon: <Shield className="size-4" />,
+        run: onInstallBrave,
       },
       {
         id: "act:backups-folder",
@@ -256,10 +280,12 @@ export function CommandPalette({
     animations,
     edgeStatus,
     chromiumStatus,
+    braveStatus,
     onNavigate,
     onRescan,
     onToggleMaximo,
     onInstallChromium,
+    onInstallBrave,
     onRemoveEdge,
     onOpenBackupsFolder,
     onHelp,

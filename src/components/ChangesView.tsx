@@ -15,6 +15,7 @@ import { normalize } from "../lib/format";
 import { EASE, useReducedMotion } from "../lib/motion";
 import { SECTION_META } from "../views";
 import { ListSkeleton } from "./Skeletons";
+import { SelectionPresetBar } from "./SelectionPresetBar";
 import { EmptyState, ErrorBanner } from "./States";
 import { Badge, Button, Checkbox, Tip } from "./ui";
 
@@ -88,9 +89,22 @@ export function ChangesView({
   const safeIds = pendingRows.filter((change) => change.risk === "safe").map((change) => change.id);
   const pendingIds = pendingRows.map((change) => change.id);
   const visibleIds = filtered.map((change) => change.id);
-  const hasVisibleSelection = visibleIds.some((id) => selected.has(id));
+  const selectedPendingCount = pendingIds.filter((id) => selected.has(id)).length;
+  const isNoneActive = selectedPendingCount === 0;
+  const isAllActive = pendingIds.length > 0 && selectedPendingCount === pendingIds.length;
+  const isSuggestedActive =
+    safeIds.length > 0 &&
+    selectedPendingCount === safeIds.length &&
+    safeIds.every((id) => selected.has(id));
   const filtering = query.trim() !== "" || risk !== "all";
   const section = SECTION_META[group].nav;
+
+  function selectOnlySafe() {
+    const keep = new Set(safeIds);
+    const toUncheck = pendingIds.filter((id) => !keep.has(id));
+    if (toUncheck.length > 0) onBulk(toUncheck, false);
+    if (safeIds.length > 0) onBulk(safeIds, true);
+  }
 
   function clearFilters() {
     setQuery("");
@@ -184,29 +198,20 @@ export function ChangesView({
           </div>
         )}
 
-        <div className="ml-auto flex items-center gap-3">
-          <Button
-            variant="quiet"
-            disabled={locked || safeIds.length === 0}
-            onClick={() => onBulk(safeIds, true)}
-          >
-            Solo seguros
-          </Button>
-          <Button
-            variant="quiet"
-            disabled={locked || pendingIds.length === 0}
-            onClick={() => onBulk(pendingIds, true)}
-          >
-            Todo
-          </Button>
-          <Button
-            variant="quiet"
-            disabled={locked || !hasVisibleSelection}
-            onClick={() => onBulk(visibleIds, false)}
-          >
-            Nada
-          </Button>
-        </div>
+        <SelectionPresetBar
+          layoutKey={`changes-${group}`}
+          suggestedLabel="Solo seguros"
+          suggestedCount={safeIds.length}
+          allCount={pendingIds.length}
+          selectedCount={selectedPendingCount}
+          isSuggestedActive={isSuggestedActive}
+          isAllActive={isAllActive}
+          isNoneActive={isNoneActive}
+          disabled={locked}
+          onSelectSuggested={selectOnlySafe}
+          onSelectAll={() => onBulk(pendingIds, true)}
+          onSelectNone={() => onBulk(visibleIds, false)}
+        />
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-1.5 border-b border-line px-6 py-2 text-[11px] leading-snug text-muted">

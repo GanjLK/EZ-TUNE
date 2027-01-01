@@ -91,8 +91,13 @@ fn quote(s: &str) -> String {
     s.replace('\'', "''")
 }
 
+pub fn user_profile_dir() -> Option<PathBuf> {
+    std::env::var_os("LOCALAPPDATA").map(|base| PathBuf::from(base).join("Microsoft").join("Edge"))
+}
+
 /// Elimina Microsoft Edge y bloquea su reinstalación conservando WebView2 intacto.
-pub fn remove() -> Result<Vec<String>, String> {
+/// Si `remove_profile` es true, también borra `%LOCALAPPDATA%\Microsoft\Edge`.
+pub fn remove(remove_profile: bool) -> Result<Vec<String>, String> {
     let block_regs: [(&str, &str, u32); 3] = [
         (EDGE_UPDATE_KEY, "DoNotUpdateToEdgeWithChromium", 1),
         (EDGE_UPDATE_WOW_KEY, "DoNotUpdateToEdgeWithChromium", 1),
@@ -203,6 +208,22 @@ pub fn remove() -> Result<Vec<String>, String> {
         }
     }
 
+    if remove_profile
+        && let Some(profile) = user_profile_dir()
+        && profile.exists()
+    {
+        match std::fs::remove_dir_all(&profile) {
+            Ok(()) => log.push(format!(
+                "Perfil y caché de Edge eliminados ({}).",
+                profile.display()
+            )),
+            Err(e) => log.push(format!(
+                "No se pudo borrar por completo el perfil de Edge ({}): {e}",
+                profile.display()
+            )),
+        }
+    }
+
     let after = status();
     if !after.installed && after.blocked {
         log.push("Microsoft Edge eliminado y reinstalación bloqueada. WebView2 sigue intacto.".into());
@@ -253,5 +274,15 @@ mod tests {
         assert_ne!(EDGE_STABLE_GUID, WEBVIEW2_GUID);
         assert!(INSTALL_BLOCK_VALUE.contains(EDGE_STABLE_GUID));
         assert!(!INSTALL_BLOCK_VALUE.contains(WEBVIEW2_GUID));
+    }
+
+    #[test]
+    fn user_profile_dir_never_targets_webview() {
+        if let Some(dir) = user_profile_dir() {
+            let text = dir.to_string_lossy().to_ascii_lowercase();
+            assert!(text.ends_with(r"microsoft\edge"));
+            assert!(!text.contains("webview"));
+            assert!(!text.contains("edgecore"));
+        }
     }
 }

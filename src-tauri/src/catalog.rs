@@ -250,11 +250,33 @@ pub const TASKS: &[Task] = &[
     task(r"\Microsoft\Windows\Maintenance\WinSAT", "Detener la evaluación de rendimiento de Windows", "Deja de medir el rendimiento del equipo y de calcular su índice."),
 ];
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Condition {
+    Always,
+    Win11,
+    Win11_22H2,
+    Win11_24H2,
+    BraveInstalled,
+}
+
 pub struct Policy {
     pub hive: Hive,
     pub path: &'static str,
     pub name: &'static str,
     pub value: u32,
+    pub risk: Risk,
+    pub condition: Condition,
+    pub title: &'static str,
+    pub description: &'static str,
+}
+
+pub struct PolicyStr {
+    pub hive: Hive,
+    pub path: &'static str,
+    pub name: &'static str,
+    pub value: &'static str,
+    pub risk: Risk,
+    pub condition: Condition,
     pub title: &'static str,
     pub description: &'static str,
 }
@@ -267,11 +289,38 @@ const fn policy(
     title: &'static str,
     description: &'static str,
 ) -> Policy {
-    Policy { hive, path, name, value, title, description }
+    Policy { hive, path, name, value, risk: S, condition: Condition::Always, title, description }
+}
+
+const fn policy_ext(
+    hive: Hive,
+    path: &'static str,
+    name: &'static str,
+    value: u32,
+    risk: Risk,
+    condition: Condition,
+    title: &'static str,
+    description: &'static str,
+) -> Policy {
+    Policy { hive, path, name, value, risk, condition, title, description }
+}
+
+const fn policy_str(
+    hive: Hive,
+    path: &'static str,
+    name: &'static str,
+    value: &'static str,
+    risk: Risk,
+    condition: Condition,
+    title: &'static str,
+    description: &'static str,
+) -> PolicyStr {
+    PolicyStr { hive, path, name, value, risk, condition, title, description }
 }
 
 /// HKCU apunta al usuario que eleva: si se eleva con otra cuenta admin, no toca el perfil real.
 pub const POLICIES: &[Policy] = &[
+    // Telemetría, privacidad y anuncios base
     policy(Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\DataCollection", "AllowTelemetry", 0, "Desactivar la telemetría de Windows", "Deja de enviar datos de diagnóstico y uso a Microsoft."),
     policy(Hive::Hklm, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection", "AllowTelemetry", 0, "Bloquear la telemetría en la segunda clave", "Repite el bloqueo de telemetría en otra clave que Windows consulta."),
     policy(Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\System", "PublishUserActivities", 0, "Desactivar el historial de actividad", "Windows deja de registrar las apps y archivos que abres."),
@@ -288,7 +337,61 @@ pub const POLICIES: &[Policy] = &[
     policy(Hive::Hkcu, r"Software\Policies\Microsoft\Windows\Explorer", "DisableSearchBoxSuggestions", 1, "Ocultar las sugerencias de la búsqueda", "La búsqueda del menú Inicio deja de mostrar resultados de internet."),
     policy(Hive::Hkcu, r"Software\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", 1, "Desactivar Copilot", "Quita Copilot de Windows y de la barra de tareas."),
     policy(Hive::Hkcu, r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_IrisRecommendations", 0, "Ocultar las recomendaciones del menú Inicio", "El menú Inicio deja de sugerir aplicaciones y archivos."),
+
+    // IA de Windows 11 (Recall, Click To Do, Paint, Bloc de notas y Edge)
+    policy_ext(Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\WindowsAI", "AllowRecallEnablement", 0, S, Condition::Win11_24H2, "Desactivar Windows Recall", "Impide activar las capturas continuas de pantalla de Recall en Windows 11 24H2+."),
+    policy_ext(Hive::Hkcu, r"Software\Policies\Microsoft\Windows\WindowsAI", "DisableClickToDo", 1, S, Condition::Win11_24H2, "Desactivar Click To Do", "Apaga la capa de acciones con IA sobre la pantalla en Windows 11 24H2+."),
+    policy_ext(Hive::Hklm, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint", "DisableCocreator", 1, S, Condition::Win11_22H2, "Desactivar Cocreator en Paint", "Quita las herramientas generativas de IA dentro de Microsoft Paint."),
+    policy_ext(Hive::Hklm, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint", "DisableGenerativeFill", 1, S, Condition::Win11_22H2, "Desactivar relleno generativo en Paint", "Oculta la función de relleno generativo con IA en Paint."),
+    policy_ext(Hive::Hklm, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint", "DisableImageCreator", 1, S, Condition::Win11_22H2, "Desactivar Image Creator en Paint", "Desactiva la generación de imágenes con IA en Paint."),
+    policy_ext(Hive::Hklm, r"SOFTWARE\Policies\WindowsNotepad", "DisableAIFeatures", 1, S, Condition::Win11_22H2, "Desactivar IA en el Bloc de notas", "Quita las sugerencias y reescritura con IA del Bloc de notas de Windows 11."),
+    policy_ext(Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Edge", "HubsSidebarEnabled", 0, S, Condition::Always, "Desactivar barra lateral e IA en Microsoft Edge", "Oculta la barra lateral y los accesos de Copilot si conservas Edge."),
+
+    // Bloqueo de bloatware de fabricantes, anuncios y privacidad avanzada
+    policy_ext(Hive::Hklm, r"SYSTEM\CurrentControlSet\Control\Session Manager", "DisableWpbtExecution", 1, S, Condition::Always, "Bloquear software inyectado desde la BIOS (WPBT)", "Impide que la placa base instale apps del fabricante al arrancar Windows."),
+    policy_ext(Hive::Hklm, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Device Metadata", "PreventDeviceMetadataFromNetwork", 1, S, Condition::Always, "Bloquear apps acompañantes de periféricos", "Evita descargas automáticas de software extra al conectar monitores o dispositivos."),
+    policy_ext(Hive::Hkcu, r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", "SubscribedContent-338393Enabled", 0, S, Condition::Always, "Ocultar anuncios y sugerencias en Configuración", "Quita tarjetas promocionales y consejos de la app Configuración."),
+    policy_ext(Hive::Hkcu, r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", "SoftLandingEnabled", 0, S, Condition::Always, "Desactivar consejos y avisos de Windows", "Deja de mostrar notificaciones con trucos y promociones de Microsoft 365."),
+    policy_ext(Hive::Hkcu, r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", "SystemPaneSuggestionsEnabled", 0, S, Condition::Always, "Desactivar apps sugeridas en Inicio", "Evita que el menú Inicio promocione apps de la Store."),
+    policy_ext(Hive::Hkcu, r"Software\Microsoft\InputPersonalization", "RestrictImplicitInkCollection", 1, S, Condition::Always, "Desactivar recopilación de escritura a mano", "Windows deja de aprender y almacenar tus trazos de lápiz."),
+    policy_ext(Hive::Hkcu, r"Software\Microsoft\InputPersonalization", "RestrictImplicitTextCollection", 1, S, Condition::Always, "Desactivar recopilación de escritura de teclado", "Windows deja de recopilar palabras escritas para personalización."),
+    policy_ext(Hive::Hklm, r"SYSTEM\CurrentControlSet\Control\BitLocker", "PreventDeviceEncryption", 1, A, Condition::Always, "Evitar el cifrado automático con BitLocker", "Impide que Windows cifre el disco solo al iniciar sesión con cuenta Microsoft."),
+
+    // Debloat de Brave (solo se muestra si Brave está instalado)
+    policy_ext(Hive::Hklm, r"SOFTWARE\Policies\BraveSoftware\Brave", "BraveRewardsDisabled", 1, S, Condition::BraveInstalled, "Desactivar Brave Rewards", "Oculta recompensas y anuncios nativos del navegador Brave."),
+    policy_ext(Hive::Hklm, r"SOFTWARE\Policies\BraveSoftware\Brave", "BraveWalletDisabled", 1, S, Condition::BraveInstalled, "Desactivar Brave Wallet", "Quita la cartera cripto integrada de la barra y menús de Brave."),
+    policy_ext(Hive::Hklm, r"SOFTWARE\Policies\BraveSoftware\Brave", "BraveVPNDisabled", 1, S, Condition::BraveInstalled, "Desactivar Brave VPN", "Oculta el acceso y promociones de Brave VPN en el navegador."),
+    policy_ext(Hive::Hklm, r"SOFTWARE\Policies\BraveSoftware\Brave", "BraveAIChatEnabled", 0, S, Condition::BraveInstalled, "Desactivar Brave Leo AI", "Desactiva el asistente de IA Leo integrado en Brave."),
+
+    // Rendimiento, AutoLoggers, Gaming y experiencia de escritorio
+    policy_ext(Hive::Hklm, r"SYSTEM\CurrentControlSet\Control\WMI\Autologger\AutoLogger-Diagtrack-Listener", "Start", 0, S, Condition::Always, "Apagar AutoLogger de telemetría en el arranque", "Evita que el kernel registre sesiones ETW de DiagTrack al iniciar."),
+    policy_ext(Hive::Hklm, r"SYSTEM\CurrentControlSet\Control\WMI\Autologger\SQMLogger", "Start", 0, S, Condition::Always, "Apagar AutoLogger SQM en el arranque", "Detiene el registro automático del programa de mejora de experiencia al arrancar."),
+    policy_ext(Hive::Hklm, r"SOFTWARE\Policies\Microsoft\Windows\Windows Search", "DisableWebSearch", 1, S, Condition::Always, "Desactivar búsqueda web en Windows Search", "Evita consultas a Bing y ahorra recursos en el proceso de búsqueda."),
+    policy_ext(Hive::Hkcu, r"Software\Microsoft\Windows\CurrentVersion\SearchSettings", "IsDynamicSearchBoxEnabled", 0, S, Condition::Win11_22H2, "Desactivar destacados y búsqueda dinámica", "Quita contenido destacado y reduce actividad en segundo plano de la búsqueda."),
+    policy_ext(Hive::Hkcu, r"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize", "StartupDelayInMSec", 0, S, Condition::Always, "Quitar el retardo de inicio del Explorador", "Elimina la pausa artificial que aplica Windows al lanzar programas al iniciar sesión."),
+    policy_ext(Hive::Hkcu, r"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications", "GlobalUserDisabled", 1, A, Condition::Always, "Desactivar apps de la Tienda en segundo plano", "Impide que las apps UWP sigan activas cuando las cierras; puede afectar a sus notificaciones."),
+    policy_ext(Hive::Hklm, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "SystemResponsiveness", 10, S, Condition::Always, "Reducir reserva de CPU en segundo plano (MMCSS)", "Baja del 20% al 10% el tiempo de CPU reservado para tareas secundarias."),
+    policy_ext(Hive::Hklm, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "NetworkThrottlingIndex", 0xFFFF_FFFF, S, Condition::Always, "Quitar límite de red durante multimedia", "Evita que Windows limite paquetes de red cuando hay audio o vídeo activos."),
+    policy_ext(Hive::Hklm, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games", "Priority", 6, S, Condition::Always, "Subir prioridad de CPU para juegos (MMCSS)", "Da mayor prioridad de planificación a los juegos frente a procesos de fondo."),
+    policy_ext(Hive::Hkcu, r"Software\Microsoft\GameBar", "AutoGameModeEnabled", 1, S, Condition::Always, "Activar el Modo de Juego de Windows", "Prioriza los recursos del sistema para el juego en primer plano."),
+    policy_ext(Hive::Hkcu, r"Software\Microsoft\Windows\CurrentVersion\GameDVR", "AppCaptureEnabled", 0, S, Condition::Always, "Desactivar grabación de juegos en segundo plano (GameDVR)", "Evita sobrecarga de GPU/CPU por capturas automáticas de Game Bar."),
+    policy_ext(Hive::Hklm, r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode", 2, A, Condition::Always, "Activar programación de GPU acelerada por hardware (HAGS)", "Reduce latencia y habilita funciones modernas como DLSS Frame Generation."),
+    policy_ext(Hive::Hkcu, r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings", "TaskbarEndTask", 1, S, Condition::Win11_22H2, "Activar «Finalizar tarea» en la barra de tareas", "Añade la opción de cerrar procesos directamente con clic derecho en la barra."),
+    policy_ext(Hive::Hklm, r"SYSTEM\CurrentControlSet\Control\FileSystem", "LongPathsEnabled", 1, S, Condition::Always, "Permitir rutas de archivo largas", "Quita el límite clásico de 260 caracteres en rutas de Windows."),
 ];
+
+/// Políticas de tipo REG_SZ (texto) o claves de presencia.
+pub const STR_POLICIES: &[PolicyStr] = &[
+    policy_str(Hive::Hkcu, r"Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\Bags\AllFolders\Shell", "FolderType", "NotSpecified", S, Condition::Always, "Desactivar autodetección de tipo de carpeta", "Acelera el Explorador al abrir carpetas con muchos archivos sin reanalizar vistas."),
+    policy_str(Hive::Hklm, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games", "Scheduling Category", "High", S, Condition::Always, "Categoría de planificación alta para juegos (MMCSS)", "Indica al planificador multimedia que priorice los hilos de juegos."),
+    policy_str(Hive::Hkcu, r"Control Panel\Mouse", "MouseSpeed", "0", A, Condition::Always, "Desactivar la aceleración del ratón de Windows", "Quita «Mejorar la precisión del puntero» para una respuesta 1:1 en escritorio y juegos."),
+    policy_str(Hive::Hkcu, r"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32", "", "", A, Condition::Win11, "Usar el menú contextual clásico de Windows 10", "Muestra todas las opciones del clic derecho sin pulsar «Mostrar más opciones»."),
+];
+
+/// Por encima de 12 GB de RAM no suele compensar agrupar svchost y perder aislamiento.
+pub const SVCHOST_MAX_RAM_KB: u32 = 12 * 1024 * 1024;
+pub const SVCHOST_HIGH_RAM_NOTE: &str =
+    "Tu equipo supera los 12 GB de RAM, así que no suele hacer falta; solo márcalo si prefieres menos procesos svchost.";
 
 /// Igualarlo a la RAM instalada agrupa los servicios en menos procesos svchost.exe.
 pub const SVCHOST_KEY: &str = r"SYSTEM\CurrentControlSet\Control";
@@ -317,8 +420,25 @@ mod tests {
             assert!(!p.title.trim().is_empty(), "title vacío en {}", p.name);
             assert!(!p.description.trim().is_empty(), "description vacía en {}", p.name);
         }
+        for p in STR_POLICIES {
+            assert!(!p.title.trim().is_empty(), "title vacío en {}", p.path);
+            assert!(!p.description.trim().is_empty(), "description vacía en {}", p.path);
+        }
         assert!(!SVCHOST_TITLE.trim().is_empty());
         assert!(!SVCHOST_DESCRIPTION.trim().is_empty());
+    }
+
+    #[test]
+    fn no_duplicate_policy_keys() {
+        let mut seen = std::collections::HashSet::new();
+        for p in POLICIES {
+            let key = format!("{}|{}|{}", p.hive.label(), p.path.to_ascii_lowercase(), p.name.to_ascii_lowercase());
+            assert!(seen.insert(key.clone()), "política duplicada: {key}");
+        }
+        for p in STR_POLICIES {
+            let key = format!("{}|{}|{}", p.hive.label(), p.path.to_ascii_lowercase(), p.name.to_ascii_lowercase());
+            assert!(seen.insert(key.clone()), "política string duplicada: {key}");
+        }
     }
 
     #[test]

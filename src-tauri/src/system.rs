@@ -45,6 +45,7 @@ pub enum Setting {
     Service { name: String, start: u32 },
     Task { path: String, enabled: bool },
     Reg { hive: Hive, path: String, name: String, value: Option<u32> },
+    RegStr { hive: Hive, path: String, name: String, value: Option<String> },
 }
 
 impl Setting {
@@ -55,6 +56,9 @@ impl Setting {
             Setting::Task { enabled: false, .. } => "Deshabilitada".into(),
             Setting::Reg { value: Some(v), .. } => v.to_string(),
             Setting::Reg { value: None, .. } => "(sin valor)".into(),
+            Setting::RegStr { value: Some(v), .. } if v.is_empty() => "(activo)".into(),
+            Setting::RegStr { value: Some(v), .. } => v.clone(),
+            Setting::RegStr { value: None, .. } => "(sin valor)".into(),
         }
     }
 }
@@ -84,6 +88,41 @@ pub fn read_policy(hive: Hive, path: &str, name: &str) -> Option<Option<u32>> {
     }
 }
 
+/// Variante REG_SZ de `read_policy`. Si `name` está vacío lee el valor predeterminado de la clave.
+pub fn read_policy_str(hive: Hive, path: &str, name: &str) -> Option<Option<String>> {
+    let Some(key) = hive.root().open_subkey(path).ok() else { return Some(None) };
+    match key.get_value::<String, _>(name) {
+        Ok(v) => Some(Some(v)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(None),
+        Err(_) => None,
+    }
+}
+
+/// Número de compilación de Windows (ej. 19045 en Win10, 22631 en Win11 23H2, 26100 en 24H2).
+pub fn windows_build() -> u32 {
+    let Ok(key) = Hive::Hklm.root().open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion") else {
+        return 0;
+    };
+    key.get_value::<String, _>("CurrentBuildNumber")
+        .ok()
+        .and_then(|s| s.trim().parse::<u32>().ok())
+        .unwrap_or(0)
+}
+
+pub fn brave_installed() -> bool {
+    ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"]
+        .into_iter()
+        .filter_map(std::env::var_os)
+        .map(|base| {
+            std::path::PathBuf::from(base)
+                .join("BraveSoftware")
+                .join("Brave-Browser")
+                .join("Application")
+                .join("brave.exe")
+        })
+        .any(|exe| exe.is_file())
+}
+
 pub fn service_start(name: &str) -> Option<u32> {
     read_reg(Hive::Hklm, &format!(r"{SERVICES_KEY}\{name}"), "Start")
 }
@@ -96,6 +135,7 @@ pub fn apply(setting: &Setting) -> Result<String, String> {
             run("schtasks", &["/Change", "/TN", path, flag]).map(|_| "Cambiado".into())
         }
         Setting::Reg { hive, path, name, value } => set_reg(*hive, path, name, *value),
+        Setting::RegStr { hive, path, name, value } => set_reg_str(*hive, path, name, value.as_deref()),
     }
 }
 
@@ -108,6 +148,24 @@ fn set_reg(hive: Hive, path: &str, name: &str, value: Option<u32>) -> Result<Str
         None => {
             // Restaurar "sin valor" es borrar el valor; si la clave no existe ya está restaurado.
             if let Ok(key) = hive.root().open_subkey_with_flags(path, KEY_ALL_ACCESS) {
+                let _ = key.delete_value(name);
+            }
+        }
+    }
+    Ok("Cambiado".into())
+}
+
+fn set_reg_str(hive: Hive, path: &str, name: &str, value: Option<&str>) -> Result<String, String> {
+    match value {
+        Some(v) => {
+            let (key, _) = hive.root().create_subkey(path).map_err(|e| e.to_string())?;
+            key.set_value(name, &v).map_err(|e| e.to_string())?;
+        }
+        None => {
+            if name.is_empty() {
+                // Para claves de presencia como InprocServer32, restaurar es quitar la subclave hoja.
+                let _ = hive.root().delete_subkey(path);
+            } else if let Ok(key) = hive.root().open_subkey_with_flags(path, KEY_ALL_ACCESS) {
                 let _ = key.delete_value(name);
             }
         }

@@ -54,6 +54,12 @@ mod tests {
             Setting::Service { name: "Fax".into(), start: 3 },
             Setting::Task { path: r"\A\B".into(), enabled: true },
             Setting::Reg { hive: Hive::Hkcu, path: "X".into(), name: "Y".into(), value: None },
+            Setting::RegStr {
+                hive: Hive::Hkcu,
+                path: "Z".into(),
+                name: "MouseSpeed".into(),
+                value: Some("0".into()),
+            },
         ];
         let json = serde_json::to_string(&Backup { created: "t".into(), settings: settings.clone() }).unwrap();
         let back: Backup = serde_json::from_str(&json).unwrap();

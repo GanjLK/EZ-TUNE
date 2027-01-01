@@ -10,13 +10,15 @@ import {
   RefreshCw,
   Search,
   SearchX,
+  Shield,
   ShieldAlert,
   Trash2,
 } from "lucide-react";
-import type { AppPackage, ChromiumStatus, EdgeStatus, ItemResult } from "../api";
+import type { AppPackage, BraveStatus, ChromiumStatus, EdgeStatus, ItemResult } from "../api";
 import { normalize } from "../lib/format";
 import { EASE, useReducedMotion } from "../lib/motion";
 import { ListSkeleton } from "./Skeletons";
+import { SelectionPresetBar } from "./SelectionPresetBar";
 import { EmptyState, ErrorBanner } from "./States";
 import { Badge, Button, Checkbox } from "./ui";
 
@@ -32,13 +34,18 @@ interface AppsViewProps {
   edgeStatus: EdgeStatus | null;
   edgeLoading: boolean;
   edgeError: string | null;
-  onRemoveEdge: () => void;
+  onRemoveEdge: (removeProfile: boolean) => void;
   onReloadEdge: () => void;
   chromiumStatus: ChromiumStatus | null;
   chromiumLoading: boolean;
   chromiumError: string | null;
   onInstallChromium: () => void;
   onReloadChromium: () => void;
+  braveStatus: BraveStatus | null;
+  braveLoading: boolean;
+  braveError: string | null;
+  onInstallBrave: (debloat: boolean) => void;
+  onReloadBrave: () => void;
 }
 
 export function AppsView({
@@ -60,6 +67,11 @@ export function AppsView({
   chromiumError,
   onInstallChromium,
   onReloadChromium,
+  braveStatus,
+  braveLoading,
+  braveError,
+  onInstallBrave,
+  onReloadBrave,
 }: AppsViewProps) {
   const [query, setQuery] = useState("");
 
@@ -73,9 +85,21 @@ export function AppsView({
 
   const suggestedIds = visible.filter((app) => app.suggested).map((app) => app.fullName);
   const visibleIds = visible.map((app) => app.fullName);
-  const hasVisibleSelection = visibleIds.some((id) => selected.has(id));
-  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selected.has(id));
+  const selectedVisibleCount = visibleIds.filter((id) => selected.has(id)).length;
+  const isNoneActive = selectedVisibleCount === 0;
+  const isAllActive = visibleIds.length > 0 && selectedVisibleCount === visibleIds.length;
+  const isSuggestedActive =
+    suggestedIds.length > 0 &&
+    selectedVisibleCount === suggestedIds.length &&
+    suggestedIds.every((id) => selected.has(id));
   const filtering = query.trim() !== "";
+
+  function selectOnlySuggested() {
+    const keep = new Set(suggestedIds);
+    const toUncheck = visibleIds.filter((id) => !keep.has(id));
+    if (toUncheck.length > 0) onBulk(toUncheck, false);
+    if (suggestedIds.length > 0) onBulk(suggestedIds, true);
+  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -96,29 +120,20 @@ export function AppsView({
           />
         </div>
 
-        <div className="ml-auto flex items-center gap-3">
-          <Button
-            variant="quiet"
-            disabled={locked || suggestedIds.length === 0}
-            onClick={() => onBulk(suggestedIds, true)}
-          >
-            Solo sugeridas
-          </Button>
-          <Button
-            variant="quiet"
-            disabled={locked || allVisibleSelected}
-            onClick={() => onBulk(visibleIds, true)}
-          >
-            Todo
-          </Button>
-          <Button
-            variant="quiet"
-            disabled={locked || !hasVisibleSelection}
-            onClick={() => onBulk(visibleIds, false)}
-          >
-            Nada
-          </Button>
-        </div>
+        <SelectionPresetBar
+          layoutKey="apps"
+          suggestedLabel="Solo sugeridas"
+          suggestedCount={suggestedIds.length}
+          allCount={visibleIds.length}
+          selectedCount={selectedVisibleCount}
+          isSuggestedActive={isSuggestedActive}
+          isAllActive={isAllActive}
+          isNoneActive={isNoneActive}
+          disabled={locked}
+          onSelectSuggested={selectOnlySuggested}
+          onSelectAll={() => onBulk(visibleIds, true)}
+          onSelectNone={() => onBulk(visibleIds, false)}
+        />
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -140,6 +155,16 @@ export function AppsView({
               onAction={onInstallChromium}
               onRetry={onReloadChromium}
             />
+            <div className="lg:col-span-2">
+              <BraveCard
+                status={braveStatus}
+                loading={braveLoading}
+                error={braveError}
+                locked={locked}
+                onAction={onInstallBrave}
+                onRetry={onReloadBrave}
+              />
+            </div>
           </div>
 
           {error && (
@@ -212,10 +237,11 @@ function EdgeCard({
   loading: boolean;
   error: string | null;
   locked: boolean;
-  onAction: () => void;
+  onAction: (removeProfile: boolean) => void;
   onRetry: () => void;
 }) {
   const reduce = useReducedMotion();
+  const [removeProfile, setRemoveProfile] = useState(false);
 
   if (loading && status === null) {
     return (
@@ -290,6 +316,23 @@ function EdgeCard({
                 ? "Desinstala el navegador completo, limpia sus servicios y bloquea que Windows Update lo vuelva a instalar. Conserva WebView2 intacto."
                 : "El navegador no aparece instalado, pero aún falta bloquear su reinstalación automática por Windows Update. Conserva WebView2 intacto."}
           </p>
+          {!done && (
+            <div className="mt-2.5 flex items-center gap-2">
+              <Checkbox
+                id="edge-remove-profile"
+                checked={removeProfile}
+                disabled={locked || loading}
+                onCheckedChange={setRemoveProfile}
+                label="Borrar también el perfil y caché de usuario de Edge"
+              />
+              <label
+                htmlFor={locked || loading ? undefined : "edge-remove-profile"}
+                className="cursor-pointer text-[11.5px] leading-snug text-muted"
+              >
+                Borrar también el perfil y caché de Edge (<span className="font-mono text-[10.5px]">%LOCALAPPDATA%\Microsoft\Edge</span>)
+              </label>
+            </div>
+          )}
         </div>
       </div>
 
@@ -298,7 +341,7 @@ function EdgeCard({
           variant={status.installed ? "danger" : "outline"}
           size="sm"
           disabled={locked || loading}
-          onClick={onAction}
+          onClick={() => onAction(removeProfile)}
           className="shrink-0"
         >
           {status.installed ? (
@@ -410,6 +453,135 @@ function ChromiumCard({
         size="sm"
         disabled={locked || loading}
         onClick={onAction}
+        className="shrink-0"
+      >
+        {status.installed ? (
+          <>
+            <RefreshCw className="size-3.5" />
+            Actualizar
+          </>
+        ) : (
+          <>
+            <Download className="size-3.5" />
+            Instalar
+          </>
+        )}
+      </Button>
+    </motion.section>
+  );
+}
+
+function BraveCard({
+  status,
+  loading,
+  error,
+  locked,
+  onAction,
+  onRetry,
+}: {
+  status: BraveStatus | null;
+  loading: boolean;
+  error: string | null;
+  locked: boolean;
+  onAction: (debloat: boolean) => void;
+  onRetry: () => void;
+}) {
+  const reduce = useReducedMotion();
+  const [debloat, setDebloat] = useState(true);
+
+  if (loading && status === null) {
+    return (
+      <div
+        role="status"
+        aria-label="Comprobando el estado de Brave"
+        className="flex items-center justify-between gap-4 rounded-[8px] border border-line bg-surface p-4 animate-pulse"
+      >
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="h-3.5 w-32 rounded-sm bg-line" />
+          <div className="h-2.5 w-72 max-w-full rounded-sm bg-line/60" />
+        </div>
+        <div className="h-8 w-24 shrink-0 rounded-[6px] bg-line/70" />
+      </div>
+    );
+  }
+
+  if (error && status === null) {
+    return (
+      <ErrorBanner
+        message={`No se pudo comprobar Brave: ${error}`}
+        onRetry={locked ? undefined : onRetry}
+        retryLabel="Comprobar"
+      />
+    );
+  }
+
+  if (!status) return null;
+
+  const badgeTone = status.installed ? "safe" : "neutral";
+  const badgeText = status.installed
+    ? status.version
+      ? `Instalado (${status.version})`
+      : "Instalado"
+    : "No instalado";
+
+  return (
+    <motion.section
+      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.18, ease: EASE, delay: reduce ? 0 : 0.08 }}
+      aria-label="Brave"
+      className="card-lift flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-[8px] border border-line bg-surface p-4"
+    >
+      <div className="flex min-w-0 flex-1 items-start gap-3">
+        <div className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-[6px] border border-line bg-canvas text-muted">
+          <Shield className="size-4" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-[13.5px] font-semibold leading-snug text-ink">Brave</h2>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={badgeText}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.14 }}
+                className="inline-flex"
+              >
+                <Badge tone={badgeTone}>{badgeText}</Badge>
+              </motion.span>
+            </AnimatePresence>
+            {status.debloated && <Badge tone="accent">Sin bloat</Badge>}
+          </div>
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            Navegador Chromium con bloqueador de anuncios y rastreadores integrado. Se instala o
+            actualiza vía winget o GitHub Releases oficial.
+          </p>
+          {!status.debloated && (
+            <div className="mt-2.5 flex items-center gap-2">
+              <Checkbox
+                id="brave-apply-debloat"
+                checked={debloat}
+                disabled={locked || loading}
+                onCheckedChange={setDebloat}
+                label="Aplicar debloat de Brave"
+              />
+              <label
+                htmlFor={locked || loading ? undefined : "brave-apply-debloat"}
+                className="cursor-pointer text-[11.5px] leading-snug text-muted"
+              >
+                Aplicar debloat de Brave (desactiva Rewards, Wallet, VPN y Leo AI con respaldo)
+              </label>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <Button
+        variant={status.installed ? "outline" : "primary"}
+        size="sm"
+        disabled={locked || loading}
+        onClick={() => onAction(!status.debloated && debloat)}
         className="shrink-0"
       >
         {status.installed ? (
